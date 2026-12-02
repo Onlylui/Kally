@@ -2,8 +2,8 @@
 
 Onde o projeto está no [roteiro](bot-dieta-planejamento.md#9-roteiro-de-desenvolvimento). **Leia este arquivo antes de começar qualquer etapa** e atualize-o quando uma etapa for aprovada pelo usuário.
 
-**Etapa atual:** 4 — Resiliência do Gemini (em andamento, T4)
-**Última atualização:** 17/11/2026
+**Etapa atual:** 4 — Resiliência do Gemini (em andamento, T5)
+**Última atualização:** 01/12/2026
 
 ---
 

@@ -88,13 +88,17 @@ class RequisicaoFalsa(BaseRequest):
     """Responde como a API do Telegram, sem rede, e guarda os textos que o bot enviou.
 
     `eventos` guarda, na ordem, ("acao", chat_id, action) e ("mensagem", texto).
+    `teclados` guarda o reply_markup de cada sendMessage (ou None), alinhado com `enviadas`.
     Com `falhar_acoes`, o sendChatAction devolve erro 400 e o PTB lança BadRequest.
+    Com `falhar_mensagens`, o sendMessage é registrado e depois devolve erro 400.
     """
 
     def __init__(self) -> None:
         self.enviadas: list[str] = []
+        self.teclados: list[dict | None] = []
         self.eventos: list[tuple] = []
         self.falhar_acoes = False
+        self.falhar_mensagens = False
 
     @property
     def read_timeout(self) -> None:
@@ -113,7 +117,11 @@ class RequisicaoFalsa(BaseRequest):
         elif metodo == "sendMessage":
             parametros = request_data.parameters
             self.enviadas.append(parametros["text"])
+            self.teclados.append(parametros.get("reply_markup"))
             self.eventos.append(("mensagem", parametros["text"]))
+            if self.falhar_mensagens:
+                corpo = {"ok": False, "error_code": 400, "description": "Bad Request: mensagem recusada"}
+                return 400, json.dumps(corpo).encode()
             resultado = {
                 "message_id": 1,
                 "date": 0,

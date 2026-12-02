@@ -5,12 +5,12 @@ import logging
 import re
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from zoneinfo import ZoneInfo
 
 import asyncpg
-from telegram import Bot, Update
+from telegram import Bot, InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.constants import ChatAction
 from telegram.ext import ApplicationHandlerStop, ContextTypes
 
@@ -40,7 +40,11 @@ TEXTO_R_MUITO_LONGO = "Descrição muito longa. Use até 500 caracteres."
 TEXTO_R_NENHUM_ALIMENTO = (
     "Não identifiquei nenhum alimento. Descreva o que comeu, ex.: /r 150 g de arroz e 1 filé de frango"
 )
-TEXTO_FALHA_GEMINI = "Não consegui estimar agora. Nada foi registrado, tente de novo em instantes."
+TEXTO_FALHA_GEMINI = "Não consegui estimar agora. Nada foi registrado."
+TEXTO_TENTANDO_DE_NOVO = "Tentando de novo…"
+TEXTO_PEDIDO_EXPIRADO = "Esse pedido expirou. Mande o /r de novo."
+TEXTO_SO_O_DONO = "Só {nome} pode tentar novamente."
+ROTULO_TENTAR = "🔄 Tentar novamente"
 # Não diz "nada foi registrado": a confirmação do commit pode se perder com a refeição já gravada.
 TEXTO_BANCO_FORA_DO_AR = "Não consegui confirmar o registro agora. Tente de novo em instantes."
 TEXTO_ERRO_INESPERADO = "Algo deu errado. Tente de novo em instantes."
@@ -48,6 +52,9 @@ TEXTO_ERRO_INESPERADO = "Algo deu errado. Tente de novo em instantes."
 # D-049: o Telegram apaga o "digitando…" em uns 5 s; renovar a cada 4 s deixa 1 s de folga.
 DIGITANDO_RENOVAR_SEGUNDOS = 4
 DIGITANDO_LIMITE_SEGUNDOS = 2  # limite de cada envio do "digitando…"
+
+# P7: um pedido que falhou pode ser repetido pelo botão por até 7 dias desde o /r.
+VALIDADE_PENDENTE = timedelta(days=7)
 
 
 def eh_comando_id(texto: str | None) -> bool:
@@ -376,6 +383,49 @@ async def processar_refeicao(
         return resposta_refeicao(nome, itens, total_dia, data, hoje, estimativa.ignorados)
 
 
+# --- Pedidos que falharam, para o botão "Tentar novmaente" (RN-017, P5 a P7) ---
+#
+# Ficam em bot_data["pendentes"], só em memória: reiniciar o bot perde todos (P6).
+# Chave: (chat_id, message_id do /r). Valor: {"telegram_id", "nome", "descricao",
+# "texto_limpo", "momento"}, em que `momento` é o message.date do /r, em UTC (RN-007, P8).
+
+def _vencido(pendente: dict, agora: datetime) -> bool:
+    """P7: com exatamente 7 dias ainda vale. As duas datas têm fuso (UTC), então a
+    conta não depende do fuso do sistema (RN-001)."""
+    return agora - pendente["momento"] > VALIDADE_PENDENTE
+
+
+def guardar_pendente(
+    pendentes: dict, chave: tuple[int, int], pendente: dict, agora: datetime
+) -> None:
+    """Remove os vencidos e grava (ou sobrescreve) o pedido.
+
+    Também serve para devolver o pedido quando o clique falhar de novo (P11).
+    """
+    # Lista as chaves antes de apagar: não dá para apagar de um dict enquanto ele é percorrido.
+    vencidas = [k for k, p in pendentes.items() if _vencido(p, agora)]
+    for k in vencidas:
+        del pendentes[k]
+    pendentes[chave] = pendente
+
+
+def retirar_pendente(pendentes: dict, chave: tuple[int, int], agora: datetime) -> dict | None:
+    """Tira o pedido da memória e o devolve; None se não existe ou venceu (P7).
+
+    Síncrona de propósito: o pedido sai antes de qualquer await (P10, D-047).
+    """
+    pendente = pendentes.pop(chave, None)
+    if pendente is None or _vencido(pendente, agora):
+        return None
+    return pendente
+
+
+def teclado_tentar(message_id: int) -> InlineKeyboardMarkup:
+    """Botão "Tentar novamente" (P6). O callback_data tem no máximo 26 bytes (limite: 64)."""
+    botao = InlineKeyboardButton(ROTULO_TENTAR, callback_data=f"tentar:{message_id}")
+    return InlineKeyboardMarkup([[botao]])
+
+
 async def comando_r(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """/r <descrição>: estima com o Gemini, grava a refeição e responde com o total do dia."""
     mensagem = update.effective_message
@@ -396,12 +446,27 @@ async def comando_r(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await mensagem.reply_text(TEXTO_R_MUITO_LONGO)
         return
 
+    chat = update.effective_chat
     try:
         texto = await processar_refeicao(
-            context, update.effective_chat.id, usuario.id, nome, descricao, texto_limpo, mensagem.date
+            context, chat.id, usuario.id, nome, descricao, texto_limpo, mensagem.date
         )
     except gemini.FalhaGemini:
-        await mensagem.reply_text(TEXTO_FALHA_GEMINI)
+        # RN-017 / P5: só a falha do Gemini ganha o botão. O pedido é guardado antes da resposta.
+        pendentes = context.bot_data.setdefault("pendentes", {})
+        guardar_pendente(
+            pendentes,
+            (chat.id, mensagem.message_id),
+            {
+                "telegram_id": usuario.id,
+                "nome": nome,
+                "descricao": descricao,
+                "texto_limpo": texto_limpo,
+                "momento": mensagem.date,
+            },
+            mensagem.date,  # os vencidos são medidos pela data do /r novo
+        )
+        await mensagem.reply_text(TEXTO_FALHA_GEMINI, reply_markup=teclado_tentar(mensagem.message_id))
         return
 
     await mensagem.reply_text(texto)

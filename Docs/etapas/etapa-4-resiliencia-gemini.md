@@ -136,6 +136,8 @@ Detalhes e decisões: [etapa-4-t4-implementacao.md](etapa-4-t4-implementacao.md)
 
 **Ler:** P5, P6, P7, P10; `Docs/exemplos.md`, seção "O Gemini falha" (textos da etapa 4); RN-017.
 
+Detalhes e decisões: [etapa-4-t5-implementacao.md](etapa-4-t5-implementacao.md).
+
 **Fazer:**
 1. Textos novos em `handlers.py`, iguais ao `exemplos.md`:
    - `TEXTO_FALHA_GEMINI = "Não consegui estimar agora. Nada foi registrado."` (substitui o atual);
@@ -148,6 +150,8 @@ Detalhes e decisões: [etapa-4-t4-implementacao.md](etapa-4-t4-implementacao.md)
    - `retirar_pendente(pendentes, chat_id, message_id, agora) -> dict | None`: faz `pop`; devolve `None` se não existe ou se passou de 7 dias desde `momento` (P7);
    - `devolver_pendente(...)` ou reaproveitar `guardar_pendente` para a falha no clique (P11).
    - Constante `VALIDADE_PENDENTE = timedelta(days=7)`.
+
+   > **Ajuste da T5 (01/12/2026):** as assinaturas implementadas são `guardar_pendente(pendentes, chave, pendente, agora)`, que recebe o dicionário pronto (o id do dono fica no campo `telegram_id`), e `retirar_pendente(pendentes, chave, agora) -> dict | None`, com `chave = (chat_id, message_id)`. Não existe `devolver_pendente`: a T6 devolve o pedido com o próprio `guardar_pendente`. Ver [etapa-4-t5-implementacao.md](etapa-4-t5-implementacao.md).
 3. `teclado_tentar(message_id)`: `InlineKeyboardMarkup` com um botão, `callback_data = f"tentar:{message_id}"` (P6). Conferir que cabe nos 64 bytes.
 4. Em `comando_r`, na `FalhaGemini`: guardar o pendente com a chave `(chat_id, message_id do /r)` e responder `TEXTO_FALHA_GEMINI` com o teclado.
 5. O botão **não** aparece em: banco fora do ar, erro inesperado, vazio, longo, nenhum alimento (P5).

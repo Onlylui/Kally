@@ -4,7 +4,7 @@ Documento de implementação da **T4** da [etapa 4](etapa-4-resiliencia-gemini.m
 
 **Para quem:** `kally-python` (implementa), `kally-revisor` (revisa o diff contra este documento) e o usuário (testa no Telegram).
 
-**Status:** implementada no commit `0615ae8`; ajuste de 17/11/2026 (D-049) implementado, aguardando o teste do usuário · **Depende de:** T3 (commit `453a186`) · **Linha de base do ajuste:** 365 testes passando.
+**Status:** implementada no commit `0615ae8`; ajuste de 17/11/2026 (D-049) implementado; teste do usuário aprovado em 01/12/2026 · **Depende de:** T3 (commit `453a186`) · **Linha de base do ajuste:** 365 testes passando.
 
 Em caso de conflito, valem nesta ordem: [etapa-4-decisoes.md](etapa-4-decisoes.md), RN-017, o plano da etapa 4 e este documento. Se o código atual contradisser este documento, **pare e pergunte**.
 
@@ -193,7 +193,7 @@ Removidos os 5 testes do aviso (`antes_de_tentar` em cada tentativa, aviso com e
 - [x] `docker compose run --rm bot pytest` passa, resultado real informado.
 - [x] Nenhuma mudança em `app/main.py`, banco, migrações ou textos.
 - [x] Docs da seção 6 atualizados.
-- [ ] Teste do usuário no Telegram.
+- [x] Teste do usuário no Telegram (aprovado em 01/12/2026).
 - [ ] Nenhum commit (o usuário faz).
 
 ## 8. Como testar no Telegram

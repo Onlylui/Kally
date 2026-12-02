@@ -11,6 +11,7 @@ import pytest
 from app import db, gemini, handlers
 from app.gemini import FalhaGemini, ItemEstimado, RespostaGemini
 from app.handlers import (
+    ROTULO_TENTAR,
     TEXTO_BANCO_FORA_DO_AR,
     TEXTO_ERRO_INESPERADO,
     TEXTO_FALHA_GEMINI,
@@ -393,6 +394,10 @@ async def test_item_invalido_entre_validos_nao_grava_nada(bot, pool_teste):
     assert await bot.enviar("/r arroz e ovo") == [TEXTO_FALHA_GEMINI]
     assert await contar(pool_teste, "alimentos") == 0
     assert await contar(pool_teste, "refeicoes") == 0
+    # Item inválido é falha do Gemini (P5): a resposta traz o botão e o pedido fica guardado.
+    botao = bot.requisicao.teclados[-1]["inline_keyboard"][0][0]
+    assert botao == {"text": ROTULO_TENTAR, "callback_data": "tentar:1"}
+    assert set(bot.app.bot_data["pendentes"]) == {(CHAT_AUTORIZADO, 1)}
 
 
 @pytest.mark.asyncio
