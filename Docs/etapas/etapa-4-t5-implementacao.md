@@ -1,4 +1,4 @@
-# Etapa 4 · T5 — Pedidos que falharam em memória e botão "Tentar de novo"
+# Etapa 4 · T5 — Pedidos que falharam em memória e botão "Tentar novamente"
 
 Documento de implementação da **T5** da [etapa 4](etapa-4-resiliencia-gemini.md#t5--pendentes-em-memória-e-botão-na-falha). Detalha a seção T5 do plano com o que foi decidido na rodada de planejamento de 01/12/2026 (plano do `kally-python`, revisão do `kally-revisor` e respostas do usuário).
 
@@ -15,7 +15,7 @@ Em caso de conflito, valem nesta ordem: [etapa-4-decisoes.md](etapa-4-decisoes.m
 **Entra:**
 1. Textos novos da etapa 4 em `handlers.py`, iguais ao `exemplos.md`; o `TEXTO_FALHA_GEMINI` passa a ser o da etapa 4.
 2. Pedidos que falharam guardados em memória (`bot_data["pendentes"]`), com validade de 7 dias.
-3. O teclado com o botão `🔄 Tentar de novo`.
+3. O teclado com o botão `🔄 Tentar novamente`.
 4. No `/r`, só na `FalhaGemini`: guardar o pedido e responder com o texto novo e o botão.
 5. `andamento.md` em "em andamento, T5"; o doc da T4 marcado como aprovado.
 
@@ -59,8 +59,8 @@ Respostas do usuário em 01/12/2026, com o parecer do revisor:
 TEXTO_FALHA_GEMINI = "Não consegui estimar agora. Nada foi registrado."
 TEXTO_TENTANDO_DE_NOVO = "Tentando de novo…"            # "…" = U+2026
 TEXTO_PEDIDO_EXPIRADO = "Esse pedido expirou. Mande o /r de novo."
-TEXTO_SO_O_DONO = "Só {nome} pode tentar de novo."
-ROTULO_TENTAR = "🔄 Tentar de novo"                     # 🔄 = U+1F504
+TEXTO_SO_O_DONO = "Só {nome} pode tentar novamente."
+ROTULO_TENTAR = "🔄 Tentar novamente"                     # 🔄 = U+1F504
 
 VALIDADE_PENDENTE = timedelta(days=7)                   # P7
 ```
@@ -114,7 +114,7 @@ Rodar com `docker compose run --rm bot pytest`. Resultado: **401 passando** (373
 | `test_guardar_limpa_os_vencidos` | De 7 d + 1 s, 7 d e 1 h, só o primeiro sai. |
 | `test_guardar_sem_vencidos_nao_remove_nada` | Nada sai. |
 | `test_guardar_de_novo_o_mesmo_pedido_restaura_ele` | Guardar, retirar e guardar de novo (P11). |
-| `test_teclado_tentar_tem_o_rotulo_e_o_callback` | Um botão, `🔄 Tentar de novo`, `tentar:42`. |
+| `test_teclado_tentar_tem_o_rotulo_e_o_callback` | Um botão, `🔄 Tentar novamente`, `tentar:42`. |
 | `test_callback_data_cabe_em_64_bytes` | 8, 17 e 26 bytes para `message_id` 1, 2³¹−1 e 2⁶³−1. |
 
 ### 5.3 `tests/test_refeicao.py`
@@ -137,7 +137,7 @@ Rodar com `docker compose run --rm bot pytest`. Resultado: **401 passando** (373
 ## 6. Avisos para a T6
 
 1. **Relógio no clique (Q1):** no clique, `agora = datetime.now(timezone.utc)`. Os testes da T6 precisam de um relógio falso (parâmetro ou `monkeypatch`) ou de um `momento` perto da data real; com o `momento` fixo de 2026-11-01 do `bot_teste`, um pedido pode aparecer como vencido.
-2. **Ordem dono / vencido (Q7):** só responder `Só {nome} pode tentar de novo.` quando o pedido **existe, não está vencido** e quem clicou não é o dono. Nos outros casos (não existe ou vencido), responder `TEXTO_PEDIDO_EXPIRADO` e tirar o botão. Conferir o dono sem retirar o pedido (olhar `pendentes.get(chave)` e `_vencido`), e só então chamar `retirar_pendente`.
+2. **Ordem dono / vencido (Q7):** só responder `Só {nome} pode tentar novamente.` quando o pedido **existe, não está vencido** e quem clicou não é o dono. Nos outros casos (não existe ou vencido), responder `TEXTO_PEDIDO_EXPIRADO` e tirar o botão. Conferir o dono sem retirar o pedido (olhar `pendentes.get(chave)` e `_vencido`), e só então chamar `retirar_pendente`.
 3. **Devolver o pedido (P11):** na `FalhaGemini` do clique, `guardar_pendente(pendentes, chave, pendente, agora)` com o mesmo dicionário retirado. Erro de banco ou inesperado **não** devolve.
 4. **Usuário e nome:** usar `telegram_id` e `nome` do pedido, não do `effective_user` (decisão da T4).
 
@@ -169,7 +169,7 @@ Rodar com `docker compose run --rm bot pytest`. Resultado: **401 passando** (373
    ```bash
    docker compose exec -u root bot sh -c 'echo "127.0.0.1 generativelanguage.googleapis.com" >> /etc/hosts'
    ```
-5. `/r 1 banana`: depois das tentativas, a resposta é `Não consegui estimar agora. Nada foi registrado.` com o botão `🔄 Tentar de novo`. Nada foi gravado.
+5. `/r 1 banana`: depois das tentativas, a resposta é `Não consegui estimar agora. Nada foi registrado.` com o botão `🔄 Tentar novamente`. Nada foi gravado.
 6. Apertar o botão: **ainda não faz nada** (o Telegram pode mostrar um reloginho no botão por alguns segundos). O clique é a T6.
 7. Desbloquear o Gemini:
    ```bash

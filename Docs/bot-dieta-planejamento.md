@@ -56,7 +56,7 @@ Fluxo de um `/r` (RN-013, RN-016):
 5. Calcula as calorias e os macros de cada item (valores da base × gramas do Gemini) e grava, numa transação, a refeição e os seus itens. Depois soma o total do dia.
 6. Responde no grupo com os botões de corrigir e apagar (etapa 6).
 
-Se o Gemini falhar, nada é registrado. Nas falhas passageiras o bot tenta de novo sozinho, e a mensagem de falha traz o botão "Tentar de novo" (RN-017, D-045).
+Se o Gemini falhar, nada é registrado. Nas falhas passageiras o bot tenta de novo sozinho, e a mensagem de falha traz o botão "Tentar novamente" (RN-017, D-045).
 
 ---
 
@@ -250,7 +250,7 @@ Cada etapa termina com algo funcionando no grupo.
 1. **Bot papagaio:** criar o bot no BotFather, responder no grupo, `/id` e o filtro de `ALLOWED_CHAT_IDS`
 2. **Docker, banco e `/peso`:** bot e Postgres no Docker Compose (D-035), migrações e o comando mais simples, que testa o banco de ponta a ponta sem IA
 3. **`/r` com o Gemini:** registro chamando a IA para a descrição inteira, com o total do dia
-4. **Resiliência do Gemini:** nova tentativa automática nas falhas passageiras e botão "Tentar de novo" (D-045)
+4. **Resiliência do Gemini:** nova tentativa automática nas falhas passageiras e botão "Tentar novamente" (D-045)
 5. **`/dia`**
 6. **Botões:** corrigir e apagar
 7. **`/retro`**

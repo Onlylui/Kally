@@ -235,12 +235,12 @@ O bot guarda as calorias e os macros **por 100 g** de cada alimento que já viu.
 Se um item não passar, a resposta inteira conta como inválida (RN-017). Isso vale também para a porção padrão, mesmo ela não entrando na conta: é uma desvantagem aceita (D-044).
 
 ### RN-017 — Falha do Gemini
-**Status:** decidida (D-045, D-047, D-048, D-049; premissas da [etapa 4](etapas/etapa-4-decisoes.md) confirmadas em 10/11/2026)
+**Status:** decidida (D-045, D-047, D-048, D-049, D-050; premissas da [etapa 4](etapas/etapa-4-decisoes.md) confirmadas em 10/11/2026)
 
 **Decidido:**
 - Se o Gemini der erro, demorar demais ou devolver algo inválido (RN-016), o bot **não registra nada**.
 - Nas **falhas passageiras**, o bot tenta de novo sozinho antes de responder (D-045).
-- Se ainda assim falhar, a mensagem de falha traz o botão **🔄 Tentar de novo**, que repete o pedido sem a pessoa precisar reenviar o texto (D-045).
+- Se ainda assim falhar, a mensagem de falha traz o botão **🔄 Tentar novamente**, que repete o pedido sem a pessoa precisar reenviar o texto (D-045).
 - Não há modelo reserva (D-045).
 
 **Detalhes (D-048):**
@@ -251,14 +251,14 @@ Se um item não passar, a resposta inteira conta como inválida (RN-017). Isso v
 - A mensagem de falha:
 
   > Não consegui estimar agora. Nada foi registrado.
-  > [🔄 Tentar de novo]
+  > [🔄 Tentar novamente]
 
 - O botão só aparece na falha do Gemini. Não aparece em banco fora do ar, descrição vazia, descrição longa demais ou "nenhum alimento".
 - Ao apertar, a mensagem vira "Tentando de novo…", sem o botão, e o bot faz o mesmo processo do `/r`, inclusive as novas tentativas automáticas.
 - **Deu certo:** a mensagem de falha é editada e vira a resposta normal do registro.
 - **Falhou de novo:** a mensagem volta a ser a de falha, com o botão.
 - **Data da refeição:** vale o horário de envio do `/r` original (RN-007), não o do clique. Se for de outro dia, a resposta mostra `total de 09/11`, como hoje.
-- **Só quem mandou o `/r`** pode apertar. Para outra pessoa, o bot avisa só para ela, sem mensagem nova no grupo: "Só João pode tentar de novo."
+- **Só quem mandou o `/r`** pode apertar. Para outra pessoa, o bot avisa só para ela, sem mensagem nova no grupo: "Só João pode tentar novamente."
 - O pedido pendente fica **em memória**. Se o bot reiniciar, ou se passarem 7 dias do `/r` original, o botão responde "Esse pedido expirou. Mande o /r de novo." e some.
 - Apertar duas vezes seguidas registra uma vez só.
 
@@ -271,7 +271,7 @@ Se um item não passar, a resposta inteira conta como inválida (RN-017). Isso v
 
 ## Em aberto
 
-- **Detalhes da RN-017** (novas tentativas e botão "Tentar de novo"): premissas P1 a P13 da [etapa 4](etapas/etapa-4-decisoes.md#2-premissas-a-confirmar), com a recomendação em cada uma.
+- **Detalhes da RN-017** (novas tentativas e botão "Tentar novamente"): premissas P1 a P13 da [etapa 4](etapas/etapa-4-decisoes.md#2-premissas-a-confirmar), com a recomendação em cada uma.
 
 ### Resolvidas ou descartadas
 - **Q-001** (como saber se a mensagem é refeição): resolvida por D-017 (registro por comando).

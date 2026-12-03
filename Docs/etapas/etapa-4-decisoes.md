@@ -14,7 +14,7 @@ Base para os agentes `kally-python` e `kally-revisor`. Este documento não subst
 | D2 | Sem cache de resposta por linha e sem os nomes da base no prompt. | D-042 |
 | D3 | O nome do alimento é o que o Gemini devolve. **O prompt não muda.** Correções de grafia que o Gemini fizer mesmo assim são aceitas; o risco D10 da etapa 3 vira permanente. | D-043 (substitui D-034) |
 | D4 | A porção padrão continua sendo pedida, validada e gravada, só como referência. | D-044 |
-| D5 | **Nova etapa 4: resiliência do Gemini** = nova tentativa automática + botão "🔄 Tentar de novo" na mensagem de falha. Sem modelo reserva. | D-045 (substitui D-023) |
+| D5 | **Nova etapa 4: resiliência do Gemini** = nova tentativa automática + botão "🔄 Tentar novamente" na mensagem de falha. Sem modelo reserva. | D-045 (substitui D-023) |
 | D6 | Novo roteiro: 4. Resiliência do Gemini · 5. `/dia` · 6. Botões · 7. `/retro` · 8. `/semana` · 9. `/exportar` · 10. Deploy. | D-046 |
 | D7 | **Updates continuam em fila** (um por vez). Sem `block=False`, sem `concurrent_updates`, sem trava no banco. Chamadas paralelas ficam para o futuro, e o código não deve dificultá-las. | D-047 |
 
@@ -28,11 +28,11 @@ Base para os agentes `kally-python` e `kally-revisor`. Este documento não subst
 | P2 | Tentativas e tempos | Até **3 tentativas**; esperas de **2 s** e **5 s**; **15 s** por tentativa; **40 s** de orçamento total. Cada tentativa usa o menor entre 15 s e o que sobra do orçamento; com 5 s ou menos sobrando, não começa outra (decidido em 12/11/2026 na T3). (A resposta bem-sucedida mais lenta nos logs levou 9,5 s.) |
 | P3 | Aviso enquanto tenta | **Revista em 17/11/2026 ([D-049](../decisoes.md#d-049--digitando-contínuo-durante-o-r)).** "digitando…" (`send_chat_action`) contínuo durante todo o `/r` e o clique: tentativas, esperas e gravação. O primeiro sai no início e os seguintes a cada 4 s, cada envio com até 2 s. Uma falha ou demora só perde aquela renovação e vai para o log. O aviso fica **fora** do orçamento de 40 s. (Antes: só antes de cada tentativa, sem renovação.) |
 | P4 | Concorrência | **Fila mantida** (D-047). Não usar `block=False` nem trava no banco. |
-| P5 | Mensagem de falha e botão | `Não consegui estimar agora. Nada foi registrado.` + `[🔄 Tentar de novo]`. O botão aparece em **toda** falha do Gemini (passageira esgotada, fora do schema, item inválido) e em nenhum outro erro. |
+| P5 | Mensagem de falha e botão | `Não consegui estimar agora. Nada foi registrado.` + `[🔄 Tentar novamente]` (rótulo revisto em 02/12/2026, [D-050](../decisoes.md#d-050--rótulo-do-botão-tentar-novamente)). O botão aparece em **toda** falha do Gemini (passageira esgotada, fora do schema, item inválido) e em nenhum outro erro. |
 | P6 | Pedido pendente | Em memória, `bot_data["pendentes"]`, chave `(chat_id, message_id do /r original)`, `callback_data` = `tentar:<message_id>`. Guarda: `telegram_id` e nome do dono, `descricao` original, texto limpo e `message.date` do `/r`. Reiniciar o bot perde os pendentes. |
 | P7 | Expiração | 7 dias desde o envio do `/r`, conferido no clique. Vencidos são limpos quando um novo pendente é guardado. Expirado ou perdido: aviso no clique `Esse pedido expirou. Mande o /r de novo.` e o botão sai da mensagem. |
 | P8 | Data da refeição | O `message.date` do `/r` original. "total hoje" ou "total de 09/11" compara com a data do clique, como hoje. |
-| P9 | Quem pode apertar | Só o dono. Outra pessoa recebe o aviso `Só João pode tentar de novo.`, sem mensagem nova. O `filtrar_chats` já cobre o clique (`effective_chat`); falta o teste. |
+| P9 | Quem pode apertar | Só o dono. Outra pessoa recebe o aviso `Só João pode tentar novamente.`, sem mensagem nova. O `filtrar_chats` já cobre o clique (`effective_chat`); falta o teste. |
 | P10 | Duplo clique | O pendente é retirado (`pop`) antes de qualquer `await`; a mensagem vira `Tentando de novo…` sem botão. Caso aceito: reenviar o `/r` e depois apertar o botão antigo registra duas vezes. |
 | P11 | Resultado do clique | **Sucesso:** a mensagem de falha é editada e vira a resposta do registro. **Falhou de novo:** o pendente volta e a mensagem volta ao texto de falha com o botão. **Nenhum alimento:** edita para esse texto, sem botão. **Banco fora do ar ou erro inesperado:** resposta de sempre, e o pendente **não** volta. |
 | P12 | Prompt | **Não muda** (D-043). |
@@ -44,7 +44,7 @@ Base para os agentes `kally-python` e `kally-revisor`. Este documento não subst
 
 **Entra:**
 - nova tentativa automática nas falhas passageiras (P1, P2), com "digitando…" contínuo (P3, D-049);
-- botão "🔄 Tentar de novo" na falha do Gemini, com o pedido pendente em memória (P5 a P11);
+- botão "🔄 Tentar novamente" na falha do Gemini, com o pedido pendente em memória (P5 a P11);
 - pendências herdadas (P13);
 - testes;
 - docs da seção 6.

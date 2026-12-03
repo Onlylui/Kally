@@ -5,7 +5,7 @@ import os
 
 from dotenv import load_dotenv
 from telegram import Update
-from telegram.ext import Application, CommandHandler, TypeHandler, filters
+from telegram.ext import Application, CallbackQueryHandler, CommandHandler, TypeHandler, filters
 
 from app import db, gemini, handlers
 
@@ -85,6 +85,8 @@ def registrar_handlers(app: Application) -> None:
     app.add_handler(CommandHandler("id", handlers.comando_id, filters=filters.UpdateType.MESSAGE))
     app.add_handler(CommandHandler("peso", handlers.comando_peso, filters=filters.UpdateType.MESSAGE))
     app.add_handler(CommandHandler("r", handlers.comando_r, filters=filters.UpdateType.MESSAGE))
+    # RN-017: clique no botão "Tentar novamente". Sem block=False: os updates seguem em fila (D-047).
+    app.add_handler(CallbackQueryHandler(handlers.botao_tentar, pattern=r"^tentar:"))
     app.add_error_handler(handlers.tratar_erro)
 
 

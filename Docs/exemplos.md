@@ -491,9 +491,9 @@ KALLY: João: +520 kcal · total hoje: 1.320 kcal
 João: /r yakisoba de frango
 
 KALLY: Não consegui estimar agora. Nada foi registrado.
-       [🔄 Tentar de novo]
+       [🔄 Tentar novamente]
 
-(João aperta 🔄 Tentar de novo; a mensagem vira:)
+(João aperta 🔄 Tentar novamente; a mensagem vira:)
 
 KALLY: Tentando de novo…
 
@@ -511,7 +511,7 @@ A refeição conta no dia em que o `/r` foi enviado, não no dia do clique.
 João (31/10, 23:50): /r yakisoba de frango
 
 KALLY: Não consegui estimar agora. Nada foi registrado.
-       [🔄 Tentar de novo]
+       [🔄 Tentar novamente]
 
 (João aperta o botão em 01/11, às 08:00)
 
@@ -522,15 +522,15 @@ KALLY: João: +520 kcal · total de 31/10: 2.140 kcal
 ### Outra pessoa aperta o botão · RN-017
 O aviso aparece só para quem apertou, sem mensagem nova no grupo.
 ```
-(Maria aperta 🔄 Tentar de novo na falha do João)
+(Maria aperta 🔄 Tentar novamente na falha do João)
 
-(aviso para Maria) Só João pode tentar de novo.
+(aviso para Maria) Só João pode tentar novamente.
 ```
 
 ### Pedido expirado · RN-017
 Depois de o bot reiniciar, ou com mais de 7 dias do `/r`. O aviso aparece só para quem apertou, e o botão some.
 ```
-(João aperta 🔄 Tentar de novo)
+(João aperta 🔄 Tentar novamente)
 
 (aviso para João) Esse pedido expirou. Mande o /r de novo.
 ```

@@ -13,7 +13,7 @@ from telegram.error import NetworkError
 from telegram.ext import CallbackContext, MessageHandler
 
 from app import handlers
-from app.gemini import FalhaGemini, ItemEstimado, RespostaGemini
+from app.gemini import FalhaGemini, RespostaGemini
 from app.handlers import (
     LIMITE_DESCRICAO,
     TEXTO_BANCO_FORA_DO_AR,
@@ -35,33 +35,7 @@ from app.handlers import (
     limpar_descricao,
     resposta_refeicao,
 )
-from tests.conftest import CHAT_AUTORIZADO, CHAT_NAO_AUTORIZADO, JOAO, MARIA
-
-
-def criar_item(nome="arroz", gramas=150, kcal_100g=130, **campos) -> ItemEstimado:
-    valores = {
-        "nome": nome,
-        "texto": f"{gramas} g de {nome}",
-        "gramas": gramas,
-        "kcal_100g": kcal_100g,
-        "proteina_100g": 2.5,
-        "carbo_100g": 28,
-        "gordura_100g": 0.3,
-        "porcao_g": 45,
-        "porcao_nome": "1 colher de servir",
-        "alcoolico": False,
-    }
-    return ItemEstimado(**(valores | campos))
-
-
-def linha_base(id=1, kcal="130", proteina="2.5", carbo="28", gordura="0.3") -> dict:
-    return {
-        "id": id,
-        "kcal_100g": Decimal(kcal),
-        "proteina_100g": Decimal(proteina),
-        "carbo_100g": Decimal(carbo),
-        "gordura_100g": Decimal(gordura),
-    }
+from tests.conftest import CHAT_AUTORIZADO, CHAT_NAO_AUTORIZADO, JOAO, MARIA, criar_item, linha_base
 
 
 # --- extrair_descricao ---
@@ -213,8 +187,8 @@ def test_textos_da_etapa_4():
     # Iguais ao exemplos.md, seção "O Gemini falha" (RN-017). "…" é um caractere só (U+2026).
     assert TEXTO_TENTANDO_DE_NOVO == "Tentando de novo…"
     assert TEXTO_PEDIDO_EXPIRADO == "Esse pedido expirou. Mande o /r de novo."
-    assert TEXTO_SO_O_DONO.format(nome="João") == "Só João pode tentar de novo."
-    assert ROTULO_TENTAR == "\U0001F504 Tentar de novo"
+    assert TEXTO_SO_O_DONO.format(nome="João") == "Só João pode tentar novamente."
+    assert ROTULO_TENTAR == "\U0001F504 Tentar novamente"
 
 
 # --- handlers registrados ---
@@ -232,31 +206,10 @@ def test_papagaio_nao_existe_mais():
     assert not hasattr(handlers, "ecoar")
 
 
-# --- comando_r com banco falso ---
-
-@pytest.fixture
-def banco_falso(monkeypatch):
-    chamadas = SimpleNamespace(usuarios=[], alimentos=[], refeicoes=[])
-
-    async def salvar_usuario(pool, telegram_id, nome):
-        chamadas.usuarios.append((telegram_id, nome))
-
-    async def salvar_alimentos(pool, alimentos):
-        chamadas.alimentos.append(alimentos)
-        return {a["nome"]: linha_base(id=i, kcal=str(a["kcal_100g"])) for i, a in enumerate(alimentos, 1)}
-
-    async def registrar_refeicao(pool, *argumentos):
-        chamadas.refeicoes.append(argumentos)
-        return 1420
-
-    monkeypatch.setattr(handlers.db, "salvar_usuario", salvar_usuario)
-    monkeypatch.setattr(handlers.db, "salvar_alimentos", salvar_alimentos)
-    monkeypatch.setattr(handlers.db, "registrar_refeicao", registrar_refeicao)
-    return chamadas
-
+# --- comando_r com banco falso (fixture banco_falso_r, no conftest) ---
 
 @pytest.mark.asyncio
-async def test_r_registra_e_responde(bot_teste, gemini_falso, banco_falso):
+async def test_r_registra_e_responde(bot_teste, gemini_falso, banco_falso_r):
     gemini_falso.resposta = RespostaGemini(itens=[criar_item(gramas=200)], ignorados=[])
 
     # 02:30 UTC de segunda ainda é domingo em São Paulo (RN-001, RN-007).
@@ -264,8 +217,8 @@ async def test_r_registra_e_responde(bot_teste, gemini_falso, banco_falso):
     respostas = await bot_teste.enviar("/r 200 g de arroz", momento=momento)
 
     assert gemini_falso.chamadas == ["200 g de arroz"]
-    assert banco_falso.usuarios == [(JOAO, "João")]
-    telegram_id, chat_id, descricao, kcal, _, _, _, data, hora, itens = banco_falso.refeicoes[0]
+    assert banco_falso_r.usuarios == [(JOAO, "João")]
+    telegram_id, chat_id, descricao, kcal, _, _, _, data, hora, itens = banco_falso_r.refeicoes[0]
     assert (telegram_id, chat_id, descricao, kcal) == (JOAO, CHAT_AUTORIZADO, "200 g de arroz", 260)
     assert (data, hora) == (date(2026, 11, 1), time(23, 30))
     assert len(itens) == 1
@@ -274,39 +227,39 @@ async def test_r_registra_e_responde(bot_teste, gemini_falso, banco_falso):
 
 
 @pytest.mark.asyncio
-async def test_r_limpa_o_texto_para_o_gemini_e_guarda_o_original(bot_teste, gemini_falso, banco_falso):
+async def test_r_limpa_o_texto_para_o_gemini_e_guarda_o_original(bot_teste, gemini_falso, banco_falso_r):
     gemini_falso.resposta = RespostaGemini(itens=[criar_item()], ignorados=[])
     await bot_teste.enviar("/r  arroz   e  feijão\n\n  2  ovos  ")
 
     assert gemini_falso.chamadas == ["arroz e feijão\n2 ovos"]
-    assert banco_falso.refeicoes[0][2] == "arroz   e  feijão\n\n  2  ovos  "
+    assert banco_falso_r.refeicoes[0][2] == "arroz   e  feijão\n\n  2  ovos  "
 
 
 @pytest.mark.asyncio
-async def test_r_com_ignorados_registra_e_avisa(bot_teste, gemini_falso, banco_falso):
+async def test_r_com_ignorados_registra_e_avisa(bot_teste, gemini_falso, banco_falso_r):
     gemini_falso.resposta = RespostaGemini(itens=[criar_item()], ignorados=["kkkk"])
     respostas = await bot_teste.enviar("/r arroz kkkk")
-    assert len(banco_falso.refeicoes) == 1
+    assert len(banco_falso_r.refeicoes) == 1
     assert respostas[0].endswith("\nIgnorei: kkkk")
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("texto", ["/r", "/r    ", "/r\n\n  \n", "/r@KallyBot"])
-async def test_r_vazio_nao_chama_o_gemini(bot_teste, gemini_falso, banco_falso, texto):
+async def test_r_vazio_nao_chama_o_gemini(bot_teste, gemini_falso, banco_falso_r, texto):
     assert await bot_teste.enviar(texto) == [TEXTO_R_SEM_DESCRICAO]
     assert gemini_falso.chamadas == []
-    assert banco_falso.alimentos == banco_falso.refeicoes == []
+    assert banco_falso_r.alimentos == banco_falso_r.refeicoes == []
 
 
 @pytest.mark.asyncio
-async def test_r_longo_demais_nao_chama_o_gemini(bot_teste, gemini_falso, banco_falso):
+async def test_r_longo_demais_nao_chama_o_gemini(bot_teste, gemini_falso, banco_falso_r):
     assert await bot_teste.enviar("/r " + "a" * (LIMITE_DESCRICAO + 1)) == [TEXTO_R_MUITO_LONGO]
     assert gemini_falso.chamadas == []
-    assert banco_falso.alimentos == banco_falso.refeicoes == []
+    assert banco_falso_r.alimentos == banco_falso_r.refeicoes == []
 
 
 @pytest.mark.asyncio
-async def test_limite_vale_para_o_texto_limpo(bot_teste, gemini_falso, banco_falso):
+async def test_limite_vale_para_o_texto_limpo(bot_teste, gemini_falso, banco_falso_r):
     gemini_falso.resposta = RespostaGemini(itens=[criar_item()], ignorados=[])
     # 500 caracteres depois da limpeza, bem mais antes dela.
     texto = "a" * 250 + " " * 300 + "b" * 249
@@ -316,11 +269,11 @@ async def test_limite_vale_para_o_texto_limpo(bot_teste, gemini_falso, banco_fal
 
 
 @pytest.mark.asyncio
-async def test_r_sem_alimento_nao_grava(bot_teste, gemini_falso, banco_falso):
+async def test_r_sem_alimento_nao_grava(bot_teste, gemini_falso, banco_falso_r):
     gemini_falso.resposta = RespostaGemini(itens=[], ignorados=["kkkkk"])
     assert await bot_teste.enviar("/r kkkkk") == [TEXTO_R_NENHUM_ALIMENTO]
     assert len(gemini_falso.chamadas) == 1
-    assert banco_falso.alimentos == banco_falso.refeicoes == []
+    assert banco_falso_r.alimentos == banco_falso_r.refeicoes == []
     assert bot_teste.requisicao.eventos == [
         ("acao", CHAT_AUTORIZADO, "typing"),
         ("gemini", "kkkkk"),
@@ -329,11 +282,11 @@ async def test_r_sem_alimento_nao_grava(bot_teste, gemini_falso, banco_falso):
 
 
 @pytest.mark.asyncio
-async def test_falha_do_gemini_nao_grava(bot_teste, gemini_falso, banco_falso):
+async def test_falha_do_gemini_nao_grava(bot_teste, gemini_falso, banco_falso_r):
     gemini_falso.erro = FalhaGemini()
     assert await bot_teste.enviar("/r arroz") == [TEXTO_FALHA_GEMINI]
     assert len(gemini_falso.chamadas) == 1
-    assert banco_falso.alimentos == banco_falso.refeicoes == []
+    assert banco_falso_r.alimentos == banco_falso_r.refeicoes == []
     assert bot_teste.requisicao.eventos == [
         ("acao", CHAT_AUTORIZADO, "typing"),
         ("gemini", "arroz"),
@@ -341,7 +294,7 @@ async def test_falha_do_gemini_nao_grava(bot_teste, gemini_falso, banco_falso):
     ]
 
 
-# --- botão "Tentar de novo" e pedido guardado (RN-017, P5, P6) ---
+# --- botão "Tentar novamente" e pedido guardado (RN-017, P5, P6) ---
 
 def teclado_esperado(message_id: int) -> dict:
     return {"inline_keyboard": [[{"text": ROTULO_TENTAR, "callback_data": f"tentar:{message_id}"}]]}
@@ -352,7 +305,7 @@ def pendentes_de(bot_teste) -> dict:
 
 
 @pytest.mark.asyncio
-async def test_falha_do_gemini_mostra_o_botao_e_guarda_o_pedido(bot_teste, gemini_falso, banco_falso):
+async def test_falha_do_gemini_mostra_o_botao_e_guarda_o_pedido(bot_teste, gemini_falso, banco_falso_r):
     gemini_falso.erro = FalhaGemini()
     momento = datetime(2026, 11, 1, 15, 0, tzinfo=timezone.utc)
 
@@ -374,7 +327,7 @@ async def test_falha_do_gemini_mostra_o_botao_e_guarda_o_pedido(bot_teste, gemin
 
 
 @pytest.mark.asyncio
-async def test_duas_falhas_guardam_dois_pedidos(bot_teste, gemini_falso, banco_falso):
+async def test_duas_falhas_guardam_dois_pedidos(bot_teste, gemini_falso, banco_falso_r):
     gemini_falso.erro = FalhaGemini()
     await bot_teste.enviar("/r arroz")
     await bot_teste.enviar("/r feijão", usuario=(MARIA, "Maria"))
@@ -388,7 +341,7 @@ async def test_duas_falhas_guardam_dois_pedidos(bot_teste, gemini_falso, banco_f
 
 
 @pytest.mark.asyncio
-async def test_pedido_e_guardado_antes_da_resposta(bot_teste, gemini_falso, banco_falso):
+async def test_pedido_e_guardado_antes_da_resposta(bot_teste, gemini_falso, banco_falso_r):
     # Mesmo que a resposta não chegue ao Telegram, o pedido já está guardado.
     gemini_falso.erro = FalhaGemini()
     bot_teste.requisicao.falhar_mensagens = True
@@ -439,7 +392,7 @@ def _r_com_erro(funcao, erro):
     ids=["vazio", "longo", "nenhum-alimento", "banco-usuario", "banco-alimentos", "banco-refeicao", "inesperado"],
 )
 async def test_sem_botao_e_sem_pedido_fora_da_falha_do_gemini(
-    bot_teste, gemini_falso, banco_falso, monkeypatch, preparar, esperado
+    bot_teste, gemini_falso, banco_falso_r, monkeypatch, preparar, esperado
 ):
     # P5: o botão só aparece na falha do Gemini.
     assert await bot_teste.enviar(preparar(gemini_falso, monkeypatch)) == [esperado]
@@ -448,7 +401,7 @@ async def test_sem_botao_e_sem_pedido_fora_da_falha_do_gemini(
 
 
 @pytest.mark.asyncio
-async def test_sucesso_sem_botao(bot_teste, gemini_falso, banco_falso):
+async def test_sucesso_sem_botao(bot_teste, gemini_falso, banco_falso_r):
     gemini_falso.resposta = RespostaGemini(itens=[criar_item()], ignorados=[])
     await bot_teste.enviar("/r arroz")
     assert bot_teste.requisicao.teclados == [None]
@@ -456,7 +409,7 @@ async def test_sucesso_sem_botao(bot_teste, gemini_falso, banco_falso):
 
 
 @pytest.mark.asyncio
-async def test_chat_nao_autorizado_nao_guarda_pedido(bot_teste, gemini_falso, banco_falso):
+async def test_chat_nao_autorizado_nao_guarda_pedido(bot_teste, gemini_falso, banco_falso_r):
     gemini_falso.erro = FalhaGemini()
     assert await bot_teste.enviar("/r arroz", chat_id=CHAT_NAO_AUTORIZADO) == []
     assert gemini_falso.chamadas == []
@@ -470,7 +423,7 @@ def eventos_de_acao(bot_teste) -> list[tuple]:
 
 
 @pytest.mark.asyncio
-async def test_r_manda_digitando_no_chat_certo_antes_do_gemini(bot_teste, gemini_falso, banco_falso):
+async def test_r_manda_digitando_no_chat_certo_antes_do_gemini(bot_teste, gemini_falso, banco_falso_r):
     gemini_falso.resposta = RespostaGemini(itens=[criar_item(gramas=200)], ignorados=[])
     respostas = await bot_teste.enviar("/r 200 g de arroz")
 
@@ -483,20 +436,20 @@ async def test_r_manda_digitando_no_chat_certo_antes_do_gemini(bot_teste, gemini
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("texto", ["/r", "/r   ", "/r " + "a" * (LIMITE_DESCRICAO + 1)])
-async def test_r_vazio_e_longo_nao_mandam_digitando(bot_teste, gemini_falso, banco_falso, texto):
+async def test_r_vazio_e_longo_nao_mandam_digitando(bot_teste, gemini_falso, banco_falso_r, texto):
     await bot_teste.enviar(texto)
     assert eventos_de_acao(bot_teste) == []
 
 
 @pytest.mark.asyncio
-async def test_falha_no_digitando_nao_impede_o_registro(bot_teste, gemini_falso, banco_falso, caplog):
+async def test_falha_no_digitando_nao_impede_o_registro(bot_teste, gemini_falso, banco_falso_r, caplog):
     gemini_falso.resposta = RespostaGemini(itens=[criar_item(gramas=200)], ignorados=[])
     bot_teste.requisicao.falhar_acoes = True
 
     with caplog.at_level(logging.WARNING, logger="app.handlers"):
         respostas = await bot_teste.enviar("/r 200 g de arroz")
 
-    assert len(banco_falso.refeicoes) == 1
+    assert len(banco_falso_r.refeicoes) == 1
     assert len(respostas) == 1
     assert respostas[0].startswith("João: +260 kcal")
     assert eventos_de_acao(bot_teste) == [("acao", CHAT_AUTORIZADO, "typing")]
@@ -523,7 +476,7 @@ def digitando_falso(monkeypatch, bot_teste):
 
 
 @pytest.mark.asyncio
-async def test_r_grava_dentro_do_digitando(bot_teste, gemini_falso, banco_falso, digitando_falso, monkeypatch):
+async def test_r_grava_dentro_do_digitando(bot_teste, gemini_falso, banco_falso_r, digitando_falso, monkeypatch):
     gemini_falso.resposta = RespostaGemini(itens=[criar_item(gramas=200)], ignorados=[])
     registrar_original = handlers.db.registrar_refeicao
 
@@ -544,7 +497,7 @@ async def test_r_grava_dentro_do_digitando(bot_teste, gemini_falso, banco_falso,
 
 
 @pytest.mark.asyncio
-async def test_digitando_para_na_falha_do_gemini(bot_teste, gemini_falso, banco_falso, digitando_falso):
+async def test_digitando_para_na_falha_do_gemini(bot_teste, gemini_falso, banco_falso_r, digitando_falso):
     gemini_falso.erro = FalhaGemini()
     await bot_teste.enviar("/r arroz")
 
@@ -559,7 +512,7 @@ async def test_digitando_para_na_falha_do_gemini(bot_teste, gemini_falso, banco_
 @pytest.mark.asyncio
 @pytest.mark.parametrize("funcao", ["salvar_alimentos", "registrar_refeicao"])
 async def test_digitando_para_no_erro_de_banco(
-    bot_teste, gemini_falso, banco_falso, digitando_falso, monkeypatch, funcao
+    bot_teste, gemini_falso, banco_falso_r, digitando_falso, monkeypatch, funcao
 ):
     gemini_falso.resposta = RespostaGemini(itens=[criar_item()], ignorados=[])
 
@@ -584,7 +537,7 @@ def contexto_de(bot_teste) -> CallbackContext:
 
 
 @pytest.mark.asyncio
-async def test_processar_refeicao_usa_o_momento_recebido(bot_teste, gemini_falso, banco_falso):
+async def test_processar_refeicao_usa_o_momento_recebido(bot_teste, gemini_falso, banco_falso_r):
     gemini_falso.resposta = RespostaGemini(itens=[criar_item(gramas=200)], ignorados=[])
 
     # 02:30 UTC de segunda ainda é domingo 23:30 em São Paulo (RN-001, RN-007).
@@ -593,15 +546,15 @@ async def test_processar_refeicao_usa_o_momento_recebido(bot_teste, gemini_falso
         contexto_de(bot_teste), CHAT_AUTORIZADO, JOAO, "João", "200 g de arroz", "200 g de arroz", momento
     )
 
-    telegram_id, chat_id, descricao, _, _, _, _, data, hora, _ = banco_falso.refeicoes[0]
+    telegram_id, chat_id, descricao, _, _, _, _, data, hora, _ = banco_falso_r.refeicoes[0]
     assert (telegram_id, chat_id, descricao) == (JOAO, CHAT_AUTORIZADO, "200 g de arroz")
     assert (data, hora) == (date(2026, 11, 1), time(23, 30))
     assert texto.startswith("João: +260 kcal · total de 01/11: 1.420 kcal")
-    assert banco_falso.usuarios == []  # quem chama é que salva o usuário
+    assert banco_falso_r.usuarios == []  # quem chama é que salva o usuário
 
 
 @pytest.mark.asyncio
-async def test_processar_refeicao_deixa_falha_gemini_subir(bot_teste, gemini_falso, banco_falso):
+async def test_processar_refeicao_deixa_falha_gemini_subir(bot_teste, gemini_falso, banco_falso_r):
     gemini_falso.erro = FalhaGemini()
     momento = datetime(2026, 11, 1, 15, 0, tzinfo=timezone.utc)
 
@@ -610,12 +563,12 @@ async def test_processar_refeicao_deixa_falha_gemini_subir(bot_teste, gemini_fal
             contexto_de(bot_teste), CHAT_AUTORIZADO, JOAO, "João", "arroz", "arroz", momento
         )
 
-    assert banco_falso.alimentos == banco_falso.refeicoes == []
+    assert banco_falso_r.alimentos == banco_falso_r.refeicoes == []
     assert bot_teste.requisicao.enviadas == []
 
 
 @pytest.mark.asyncio
-async def test_processar_refeicao_sem_alimento_devolve_o_texto(bot_teste, gemini_falso, banco_falso):
+async def test_processar_refeicao_sem_alimento_devolve_o_texto(bot_teste, gemini_falso, banco_falso_r):
     gemini_falso.resposta = RespostaGemini(itens=[], ignorados=["kkkkk"])
     momento = datetime(2026, 11, 1, 15, 0, tzinfo=timezone.utc)
 
@@ -624,25 +577,25 @@ async def test_processar_refeicao_sem_alimento_devolve_o_texto(bot_teste, gemini
     )
 
     assert texto == TEXTO_R_NENHUM_ALIMENTO
-    assert banco_falso.alimentos == banco_falso.refeicoes == []
+    assert banco_falso_r.alimentos == banco_falso_r.refeicoes == []
     assert bot_teste.requisicao.enviadas == []
 
 
 # --- filtro e silêncio ---
 
 @pytest.mark.asyncio
-async def test_r_em_chat_nao_autorizado_nao_chama_o_gemini(bot_teste, gemini_falso, banco_falso):
+async def test_r_em_chat_nao_autorizado_nao_chama_o_gemini(bot_teste, gemini_falso, banco_falso_r):
     assert await bot_teste.enviar("/r arroz", chat_id=CHAT_NAO_AUTORIZADO) == []
     assert gemini_falso.chamadas == []
-    assert banco_falso.usuarios == []
+    assert banco_falso_r.usuarios == []
     assert eventos_de_acao(bot_teste) == []  # RN-002: barrado antes do "digitando…"
 
 
 @pytest.mark.asyncio
-async def test_mensagem_sem_comando_recebe_silencio(bot_teste, gemini_falso, banco_falso):
+async def test_mensagem_sem_comando_recebe_silencio(bot_teste, gemini_falso, banco_falso_r):
     assert await bot_teste.enviar("almocei arroz, feijão e bife") == []
     assert gemini_falso.chamadas == []
-    assert banco_falso.usuarios == []
+    assert banco_falso_r.usuarios == []
 
 
 @pytest.mark.asyncio
@@ -675,7 +628,7 @@ def test_nao_eh_erro_de_banco(erro):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("funcao", ["salvar_usuario", "salvar_alimentos", "registrar_refeicao"])
-async def test_banco_fora_do_ar_no_r(bot_teste, gemini_falso, banco_falso, monkeypatch, funcao):
+async def test_banco_fora_do_ar_no_r(bot_teste, gemini_falso, banco_falso_r, monkeypatch, funcao):
     gemini_falso.resposta = RespostaGemini(itens=[criar_item()], ignorados=[])
 
     async def falhar(*_):
@@ -717,7 +670,7 @@ async def test_erro_que_nao_e_de_banco_nao_responde_o_texto_do_banco(bot_teste, 
 
 
 @pytest.mark.asyncio
-async def test_erro_inesperado_no_peso_ao_registrar(bot_teste, banco_falso, monkeypatch):
+async def test_erro_inesperado_no_peso_ao_registrar(bot_teste, banco_falso_r, monkeypatch):
     async def falhar(*_):
         raise KeyError("defeito no código")
 
@@ -727,7 +680,7 @@ async def test_erro_inesperado_no_peso_ao_registrar(bot_teste, banco_falso, monk
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("funcao", ["salvar_usuario", "salvar_alimentos", "registrar_refeicao"])
-async def test_erro_inesperado_no_r(bot_teste, gemini_falso, banco_falso, monkeypatch, funcao):
+async def test_erro_inesperado_no_r(bot_teste, gemini_falso, banco_falso_r, monkeypatch, funcao):
     gemini_falso.resposta = RespostaGemini(itens=[criar_item()], ignorados=[])
 
     async def falhar(*_):

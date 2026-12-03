@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
 import pytest
+from telegram import Update
 from telegram.ext import ApplicationHandlerStop
 
 from app.handlers import deve_processar, eh_comando_id, filtrar_chats
@@ -96,3 +97,38 @@ async def test_filtro_barra_quando_da_erro():
     context = SimpleNamespace(bot_data={})
     with pytest.raises(ApplicationHandlerStop):
         await filtrar_chats(criar_update(-100123, "oi"), context)
+
+
+# --- clique em botão (RN-002, P9 da etapa 4) ---
+
+def criar_clique(chat_id, acessivel=True):
+    """Update de clique como o Telegram manda; a mensagem é a do bot, com o botão."""
+    mensagem = {"message_id": 50, "chat": {"id": chat_id, "type": "group"}, "date": 0}
+    if acessivel:
+        mensagem |= {"date": 1, "text": "Não consegui estimar agora. Nada foi registrado."}
+    return Update.de_json(
+        {
+            "update_id": 1,
+            "callback_query": {
+                "id": "1",
+                "from": {"id": 111, "is_bot": False, "first_name": "João"},
+                "chat_instance": "1",
+                "data": "tentar:1",
+                "message": mensagem,
+            },
+        },
+        None,
+    )
+
+
+@pytest.mark.asyncio
+async def test_filtro_deixa_passar_clique_em_chat_autorizado():
+    await filtrar_chats(criar_clique(-100123), criar_context())
+
+
+@pytest.mark.asyncio
+@pytest.mark.filterwarnings("ignore::telegram.warnings.PTBUserWarning")
+@pytest.mark.parametrize("acessivel", [True, False], ids=["acessivel", "inacessivel"])
+async def test_filtro_barra_clique_em_chat_nao_autorizado(acessivel):
+    with pytest.raises(ApplicationHandlerStop):
+        await filtrar_chats(criar_clique(-999, acessivel), criar_context())

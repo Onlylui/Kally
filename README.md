@@ -140,7 +140,7 @@ Recomendado agendar via `cron` no servidor.
 - [x] Bot papagaio funcionando no grupo, com `/id`
 - [x] Docker, banco, migrações e `/peso`
 - [x] `/r` com o Gemini
-- [ ] Resiliência do Gemini (nova tentativa automática e botão "Tentar de novo")
+- [ ] Resiliência do Gemini (nova tentativa automática e botão "Tentar novamente")
 - [ ] `/dia`
 - [ ] Botões de corrigir e apagar
 - [ ] `/retro`

@@ -15,7 +15,9 @@ from app.handlers import (
     TEXTO_BANCO_FORA_DO_AR,
     TEXTO_ERRO_INESPERADO,
     TEXTO_FALHA_GEMINI,
+    TEXTO_PEDIDO_EXPIRADO,
     TEXTO_R_NENHUM_ALIMENTO,
+    TEXTO_TENTANDO_DE_NOVO,
 )
 from tests.conftest import BANCO_DE_TESTE, CHAT_AUTORIZADO, JOAO, MARIA, recusar_banco_real
 
@@ -398,6 +400,64 @@ async def test_item_invalido_entre_validos_nao_grava_nada(bot, pool_teste):
     botao = bot.requisicao.teclados[-1]["inline_keyboard"][0][0]
     assert botao == {"text": ROTULO_TENTAR, "callback_data": "tentar:1"}
     assert set(bot.app.bot_data["pendentes"]) == {(CHAT_AUTORIZADO, 1)}
+
+
+# --- botão "Tentar novamente" no banco real (RN-017, P8, P10, P11) ---
+
+@pytest.mark.asyncio
+async def test_clique_grava_com_a_data_do_r_original_e_uma_vez_so(bot, pool_teste, gemini_falso, relogio):
+    # /r em 31/10 às 23:50 de São Paulo, com o Gemini fora; clique em 01/11 às 08:00.
+    gemini_falso.erro = FalhaGemini()
+    momento = datetime(2026, 11, 1, 2, 50, tzinfo=timezone.utc)
+    assert await bot.enviar("/r  150 g de arroz ", momento=momento) == [TEXTO_FALHA_GEMINI]
+    assert await contar(pool_teste, "refeicoes") == 0
+
+    gemini_falso.erro = None
+    gemini_falso.resposta = RespostaGemini(itens=[criar_item()], ignorados=[])
+    relogio.agora = datetime(2026, 11, 1, 11, 0, tzinfo=timezone.utc)
+    await bot.clicar("tentar:1")
+    await bot.clicar("tentar:1")  # duplo clique: o segundo encontra o pedido já retirado
+
+    refeicao = await pool_teste.fetchrow("SELECT * FROM refeicoes")
+    assert (refeicao["data"], refeicao["hora"]) == (date(2026, 10, 31), time(23, 50))
+    assert refeicao["telegram_id"] == JOAO
+    assert refeicao["descricao"] == "150 g de arroz "
+    assert await contar(pool_teste, "refeicoes") == 1
+    assert await contar(pool_teste, "refeicao_itens") == 1
+
+    edicoes = [e["texto"] for e in bot.requisicao.edicoes]
+    assert edicoes[0] == TEXTO_TENTANDO_DE_NOVO
+    assert edicoes[1].startswith("João: +195 kcal · total de 31/10: 195 kcal")
+    assert bot.requisicao.respostas_clique == [None, TEXTO_PEDIDO_EXPIRADO]
+    assert bot.app.bot_data["pendentes"] == {}
+
+
+@pytest.mark.asyncio
+async def test_clique_com_conexao_perdida_nao_devolve_o_pedido(bot, pool_teste, gemini_falso, relogio):
+    gemini_falso.erro = FalhaGemini()
+    await bot.enviar("/r arroz")
+    gemini_falso.erro = None
+    gemini_falso.resposta = RespostaGemini(itens=[criar_item()], ignorados=[])
+
+    # Um pool real fechado: o erro é o do asyncpg.
+    pool = await asyncpg.create_pool(
+        host=os.environ["POSTGRES_HOST"],
+        port=int(os.environ["POSTGRES_PORT"]),
+        user=os.environ["POSTGRES_USER"],
+        password=os.environ["POSTGRES_PASSWORD"],
+        database=BANCO_DE_TESTE,
+        min_size=1,
+        max_size=1,
+    )
+    await pool.close()
+    bot.app.bot_data["pool"] = pool
+
+    await bot.clicar("tentar:1")
+
+    assert [e["texto"] for e in bot.requisicao.edicoes] == [TEXTO_TENTANDO_DE_NOVO, TEXTO_BANCO_FORA_DO_AR]
+    assert bot.requisicao.edicoes[-1]["teclado"] is None
+    assert bot.app.bot_data["pendentes"] == {}
+    assert await contar(pool_teste, "refeicoes") == 0
 
 
 @pytest.mark.asyncio

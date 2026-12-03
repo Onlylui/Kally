@@ -57,11 +57,12 @@ Diário de bordo do projeto: cada decisão importante, quando foi tomada, por qu
 | D-042 | 2026-11-10 | Sem cache de resposta por linha e sem os nomes da base no prompt | Técnica | vigente |
 | D-043 | 2026-11-10 | O nome do alimento é o que o Gemini devolve com o prompt atual; correções de grafia são aceitas | Técnica | vigente |
 | D-044 | 2026-11-10 | A porção padrão continua sendo pedida, validada e gravada, só como referência | Técnica | vigente |
-| D-045 | 2026-11-10 | Falha passageira do Gemini: nova tentativa automática e botão "Tentar de novo" | Negócio | vigente |
+| D-045 | 2026-11-10 | Falha passageira do Gemini: nova tentativa automática e botão "Tentar novamente" | Negócio | vigente |
 | D-046 | 2026-11-10 | Novo roteiro: etapa 4 vira resiliência do Gemini; `/dia` e `/semana` se separam | Produto | vigente |
 | D-047 | 2026-11-10 | Os updates continuam em fila (um por vez); chamadas paralelas ficam para o futuro | Técnica | vigente |
 | D-048 | 2026-11-10 | Detalhes da resiliência do Gemini: 3 tentativas, 15 s cada, 40 s no total, botão só do dono, 7 dias | Negócio | vigente; o "digitando…" foi substituído por D-049 |
 | D-049 | 2026-11-17 | "digitando…" contínuo: visível durante todo o `/r`, renovado a cada 4 s, fora do orçamento de 40 s | Negócio | vigente |
+| D-050 | 2026-12-02 | Botão "🔄 Tentar novamente" e aviso "Só João pode tentar novamente." | Produto | vigente |
 
 ---
 
@@ -348,7 +349,7 @@ Diário de bordo do projeto: cada decisão importante, quando foi tomada, por qu
 - **Contexto:** em 10/11/2026, os logs mostraram cerca de 6 falhas em 12 chamadas: 5 `ServerError` (5xx, 503) e 1 `TimeoutError`. Uma nova tentativa segundos depois funcionou em todos os casos. Hoje a pessoa precisa copiar e reenviar a mensagem. Com D-041, todo `/r` depende do Gemini, então a instabilidade dele vira instabilidade do bot inteiro.
 - **Decisão:** substitui D-023.
   - Nas falhas passageiras do Gemini, o bot tenta de novo sozinho, algumas vezes, dentro de um tempo máximo, antes de responder.
-  - Se ainda assim falhar, nada é registrado, e a mensagem de falha traz o botão **🔄 Tentar de novo**, que repete o pedido sem a pessoa reenviar o texto.
+  - Se ainda assim falhar, nada é registrado, e a mensagem de falha traz o botão **🔄 Tentar novamente**, que repete o pedido sem a pessoa reenviar o texto.
   - Os detalhes (quais erros, quantas tentativas, esperas, tempo máximo, comportamento do botão) são as premissas da etapa 4, em [`etapas/etapa-4-decisoes.md`](etapas/etapa-4-decisoes.md), e entram na RN-017 como proposta até serem confirmados.
 - **Alternativas descartadas:**
   - Manter D-023 (só mensagem de erro): metade dos `/r` exigiria reenvio manual.
@@ -379,13 +380,13 @@ Diário de bordo do projeto: cada decisão importante, quando foi tomada, por qu
 > **"digitando…" substituído por D-049.** O aviso só antes de cada tentativa sumia depois de uns 5 s. O resto desta decisão continua valendo.
 
 - **Contexto:** premissas P1 a P13 de [`etapas/etapa-4-decisoes.md`](etapas/etapa-4-decisoes.md), respondidas pelo usuário em 10/11/2026.
-- **Decisão:** vale a RN-017 como está escrita: só falhas passageiras se repetem (5xx, 429, tempo esgotado, conexão); até 3 tentativas, esperas de 2 s e 5 s, 15 s por tentativa e 40 s no total; "digitando…" antes de cada tentativa; botão "🔄 Tentar de novo" só na falha do Gemini e só para quem mandou o `/r`; pedido em memória por 7 dias; vale o horário do `/r` original; clique bem-sucedido edita a mensagem de falha. O prompt não muda (D-043). As três pendências herdadas da etapa 2 entram na etapa 4.
+- **Decisão:** vale a RN-017 como está escrita: só falhas passageiras se repetem (5xx, 429, tempo esgotado, conexão); até 3 tentativas, esperas de 2 s e 5 s, 15 s por tentativa e 40 s no total; "digitando…" antes de cada tentativa; botão "🔄 Tentar novamente" só na falha do Gemini e só para quem mandou o `/r`; pedido em memória por 7 dias; vale o horário do `/r` original; clique bem-sucedido edita a mensagem de falha. O prompt não muda (D-043). As três pendências herdadas da etapa 2 entram na etapa 4.
 - **Motivo dos 15 s / 40 s:** a resposta bem-sucedida mais lenta nos logs levou 9,5 s (9 itens); 12 s deixaria pouca margem.
 
 ### D-049 — "digitando…" contínuo durante o `/r`
 - **Contexto:** a T4 da etapa 4 mandava o "digitando…" só antes de cada tentativa do Gemini (P3, D-048). No teste no Telegram, em 17/11/2026, o aviso sumia depois de uns 5 s: numa tentativa longa (até 15 s), nas esperas entre tentativas e na gravação, o chat ficava sem indicação até a resposta.
 - **Decisão:** substitui o "digitando…" de D-048 e da P3.
-  - O "digitando…" fica visível durante todo o processamento do `/r` e do clique em "🔄 Tentar de novo": tentativas, esperas de 2 s e 5 s e gravação no banco.
+  - O "digitando…" fica visível durante todo o processamento do `/r` e do clique em "🔄 Tentar novamente": tentativas, esperas de 2 s e 5 s e gravação no banco.
   - O primeiro sai no início; os seguintes, a cada **4 s**, numa tarefa paralela que para ao terminar, com sucesso, falha, erro de banco ou cancelamento.
   - Cada envio tem até **2 s**. Uma falha (ou demora) só perde aquela renovação: vai para o log, só com o tipo do erro, e as seguintes continuam.
   - O aviso fica **fora** do orçamento de 40 s do Gemini.
@@ -398,3 +399,9 @@ Diário de bordo do projeto: cada decisão importante, quando foi tomada, por qu
   - Se um envio já tiver saído quando o `/r` termina, o "digitando…" pode aparecer por até ~5 s depois da resposta. Só visual; aceito.
   - No clique (T6), a resposta é uma edição de mensagem, que não apaga o "digitando…": ele pode ficar até ~5 s depois. Só visual; aceito.
 - **Revisar se:** o Telegram mudar a duração do aviso, ou o paralelismo (D-047) entrar.
+
+### D-050 — Rótulo do botão: "Tentar novamente"
+- **Contexto:** a RN-017, a P5 e a P9 da etapa 4 previam o botão `🔄 Tentar de novo` e o aviso `Só João pode tentar de novo.`. Na T5, o código saiu com "novamente" (commit 3721e4e).
+- **Decisão:** em 02/12/2026, o usuário decidiu manter "novamente": o botão é `🔄 Tentar novamente` e o aviso para quem não é o dono é `Só João pode tentar novamente.`. Os docs (RN-017, `exemplos.md`, D-045, D-048, D-049, planos da etapa 4) e os testes foram alinhados ao código.
+- **Não muda:** `Tentando de novo…` (a mensagem durante a nova tentativa) e `Esse pedido expirou. Mande o /r de novo.`.
+- **Motivo:** escolha de texto do usuário; nenhuma regra muda.

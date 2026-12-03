@@ -1,4 +1,4 @@
-"""Pedidos que falharam guardados em memória e o botão "Tentar de novo" (RN-017, P5 a P7, P11)."""
+"""Pedidos que falharam guardados em memória e o botão "Tentar novamente" (RN-017, P5 a P7, P11)."""
 
 from datetime import datetime, timedelta, timezone
 
@@ -152,7 +152,7 @@ def test_teclado_tentar_tem_o_rotulo_e_o_callback():
     assert len(teclado.inline_keyboard) == 1
     assert len(teclado.inline_keyboard[0]) == 1
     botao = teclado.inline_keyboard[0][0]
-    assert botao.text == ROTULO_TENTAR == "🔄 Tentar de novo"
+    assert botao.text == ROTULO_TENTAR == "🔄 Tentar novamente"
     assert botao.callback_data == "tentar:42"
 
 

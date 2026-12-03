@@ -1,11 +1,11 @@
-"""Handlers do bot: filtro de chats autorizados, /id, /peso e /r."""
+"""Handlers do bot: filtro de chats autorizados, /id, /peso, /r e o botão "Tentar novamente"."""
 
 import asyncio
 import logging
 import re
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from zoneinfo import ZoneInfo
 
@@ -55,6 +55,9 @@ DIGITANDO_LIMITE_SEGUNDOS = 2  # limite de cada envio do "digitando…"
 
 # P7: um pedido que falhou pode ser repetido pelo botão por até 7 dias desde o /r.
 VALIDADE_PENDENTE = timedelta(days=7)
+
+# callback_data do botão: "tentar:<message_id do /r>" (P6).
+_CALLBACK_TENTAR = re.compile(r"tentar:(\d+)", re.ASCII)
 
 
 def eh_comando_id(texto: str | None) -> bool:
@@ -383,7 +386,7 @@ async def processar_refeicao(
         return resposta_refeicao(nome, itens, total_dia, data, hoje, estimativa.ignorados)
 
 
-# --- Pedidos que falharam, para o botão "Tentar novmaente" (RN-017, P5 a P7) ---
+# --- Pedidos que falharam, para o botão "Tentar novamente" (RN-017, P5 a P7) ---
 #
 # Ficam em bot_data["pendentes"], só em memória: reiniciar o bot perde todos (P6).
 # Chave: (chat_id, message_id do /r). Valor: {"telegram_id", "nome", "descricao",
@@ -472,6 +475,101 @@ async def comando_r(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await mensagem.reply_text(texto)
 
 
+# --- Clique no botão "Tentar novamente" (RN-017, P7 a P11) ---
+
+def ler_callback_tentar(dados: str | None) -> int | None:
+    """Lê o message_id do /r em "tentar:<message_id>". Qualquer outro formato é None."""
+    achado = _CALLBACK_TENTAR.fullmatch(dados or "")
+    return int(achado.group(1)) if achado else None
+
+
+async def _sem_falhar(acao: Awaitable, descricao: str) -> None:
+    """Espera uma chamada ao Telegram que não pode interromper o clique.
+
+    Se falhar, vai para o log (só o tipo do erro) e o clique segue.
+    """
+    try:
+        await acao
+    except Exception as erro:
+        logger.warning("%s falhou: %s", descricao, type(erro).__name__)
+
+
+async def botao_tentar(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Repete o /r que falhou, editando a mensagem de falha (RN-017, P7 a P11).
+
+    Usa o telegram_id, o nome e o momento guardados no pedido, não os de quem clicou.
+    """
+    query = update.callback_query
+    chat_id = update.effective_chat.id
+    # A mensagem do bot, com o botão. Pode ser uma InaccessibleMessage: por isso as
+    # edições usam context.bot com chat_id e message_id, e não query.edit_*.
+    mensagem_id = query.message.message_id
+    pendentes = context.bot_data.setdefault("pendentes", {})
+
+    r_id = ler_callback_tentar(query.data)
+    if r_id is None:
+        logger.warning("Clique com callback_data inválido: %r", query.data)
+        await _sem_falhar(query.answer(), "Resposta ao clique")
+        return
+    chave = (chat_id, r_id)
+    agora = datetime.now(timezone.utc)
+
+    # Sem await entre o get e o retirar_pendente: o pedido sai da memória antes de
+    # qualquer pausa, mesmo se um dia os cliques rodarem em paralelo (P10, D-047).
+    pendente = pendentes.get(chave)
+    if (
+        pendente is not None
+        and not _vencido(pendente, agora)
+        and query.from_user.id != pendente["telegram_id"]
+    ):
+        # P9: aviso só para quem clicou; o pedido fica intacto.
+        await _sem_falhar(
+            query.answer(TEXTO_SO_O_DONO.format(nome=pendente["nome"])), "Aviso de só o dono"
+        )
+        return
+
+    pendente = retirar_pendente(pendentes, chave, agora)
+    if pendente is None:
+        # P7: reinício do bot ou mais de 7 dias. O botão sai da mensagem.
+        await _sem_falhar(query.answer(TEXTO_PEDIDO_EXPIRADO), "Aviso de pedido expirado")
+        await _sem_falhar(
+            context.bot.edit_message_reply_markup(chat_id=chat_id, message_id=mensagem_id),
+            "Remoção do botão",
+        )
+        return
+
+    await _sem_falhar(query.answer(), "Resposta ao clique")
+    # Sem reply_markup, a edição tira o botão (P10).
+    await _sem_falhar(
+        context.bot.edit_message_text(TEXTO_TENTANDO_DE_NOVO, chat_id=chat_id, message_id=mensagem_id),
+        "Edição para tentando de novo",
+    )
+
+    try:
+        texto = await processar_refeicao(
+            context,
+            chat_id,
+            pendente["telegram_id"],
+            pendente["nome"],
+            pendente["descricao"],
+            pendente["texto_limpo"],
+            pendente["momento"],  # RN-007 / P8: vale o horário do /r original
+        )
+    except gemini.FalhaGemini:
+        # P11: o pedido volta antes da edição; se a edição falhar, ele continua guardado.
+        guardar_pendente(pendentes, chave, pendente, agora)
+        await context.bot.edit_message_text(
+            TEXTO_FALHA_GEMINI,
+            chat_id=chat_id,
+            message_id=mensagem_id,
+            reply_markup=teclado_tentar(r_id),
+        )
+        return
+    # Erro de banco ou inesperado sobe para o tratar_erro, e o pedido não volta (P11).
+
+    await context.bot.edit_message_text(texto, chat_id=chat_id, message_id=mensagem_id)
+
+
 # --- Erros ---
 
 def eh_erro_de_banco(erro: BaseException | None) -> bool:
@@ -486,11 +584,23 @@ async def tratar_erro(update: object, context: ContextTypes.DEFAULT_TYPE) -> Non
     """Registra no log qualquer erro de handler e avisa a pessoa, se houver a quem responder."""
     logger.error("Erro ao processar um update", exc_info=context.error)
 
-    mensagem = update.effective_message if isinstance(update, Update) else None
-    if mensagem is None:
+    if not isinstance(update, Update):
         return
     texto = TEXTO_BANCO_FORA_DO_AR if eh_erro_de_banco(context.error) else TEXTO_ERRO_INESPERADO
     try:
+        # O clique é conferido primeiro, sem passar pelo effective_message: com uma
+        # InaccessibleMessage, o PTB emitiria um aviso.
+        query = update.callback_query
+        if query is not None and (query.data or "").startswith("tentar:") and query.message is not None:
+            # Clique no botão: a mensagem "Tentando de novo…" vira o aviso, sem botão.
+            await context.bot.edit_message_text(
+                texto, chat_id=query.message.chat.id, message_id=query.message.message_id
+            )
+            return
+
+        mensagem = update.effective_message
+        if mensagem is None:
+            return
         await mensagem.reply_text(texto)
     except Exception:
         logger.exception("Não consegui avisar a pessoa sobre o erro")

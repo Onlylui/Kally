@@ -1,8 +1,9 @@
-"""Fixtures compartilhadas: banco de teste (kally_teste) e bot sem rede."""
+"""Fixtures compartilhadas: banco de teste (kally_teste), bot sem rede, relógio e banco falsos."""
 
 import json
 import os
 from datetime import datetime, timezone
+from decimal import Decimal
 from types import SimpleNamespace
 
 import asyncpg
@@ -13,6 +14,7 @@ from telegram.ext import Application
 from telegram.request import BaseRequest
 
 from app import db, handlers
+from app.gemini import ItemEstimado
 from app.main import registrar_handlers
 
 # Nome fixo: nunca vem do ambiente, para o DROP DATABASE abaixo não atingir o banco real.
@@ -23,6 +25,40 @@ CHAT_AUTORIZADO = -100123
 CHAT_NAO_AUTORIZADO = -999
 JOAO = 111
 MARIA = 222
+
+# Horário padrão do /r no bot_teste e o "agora" padrão do relógio falso: 5 min depois.
+MOMENTO_PADRAO = datetime(2026, 11, 1, 15, 0, tzinfo=timezone.utc)
+AGORA = datetime(2026, 11, 1, 15, 5, tzinfo=timezone.utc)
+# message_id padrão da mensagem do bot com o botão, nos cliques.
+MENSAGEM_DO_BOT = 50
+
+
+# --- Itens do Gemini e linhas da base, para os testes do /r ---
+
+def criar_item(nome="arroz", gramas=150, kcal_100g=130, **campos) -> ItemEstimado:
+    valores = {
+        "nome": nome,
+        "texto": f"{gramas} g de {nome}",
+        "gramas": gramas,
+        "kcal_100g": kcal_100g,
+        "proteina_100g": 2.5,
+        "carbo_100g": 28,
+        "gordura_100g": 0.3,
+        "porcao_g": 45,
+        "porcao_nome": "1 colher de servir",
+        "alcoolico": False,
+    }
+    return ItemEstimado(**(valores | campos))
+
+
+def linha_base(id=1, kcal="130", proteina="2.5", carbo="28", gordura="0.3") -> dict:
+    return {
+        "id": id,
+        "kcal_100g": Decimal(kcal),
+        "proteina_100g": Decimal(proteina),
+        "carbo_100g": Decimal(carbo),
+        "gordura_100g": Decimal(gordura),
+    }
 
 
 # --- Banco de teste ---
@@ -91,6 +127,15 @@ class RequisicaoFalsa(BaseRequest):
     `teclados` guarda o reply_markup de cada sendMessage (ou None), alinhado com `enviadas`.
     Com `falhar_acoes`, o sendChatAction devolve erro 400 e o PTB lança BadRequest.
     Com `falhar_mensagens`, o sendMessage é registrado e depois devolve erro 400.
+
+    Cliques (T6):
+    - `respostas_clique`: o texto de cada answerCallbackQuery (None quando vazio);
+    - `edicoes`: cada editMessageText, como dict com chat_id, message_id, texto e teclado;
+    - `botoes_removidos`: (chat_id, message_id) de cada editMessageReplyMarkup.
+    Também entram nos `eventos`: ("resposta_clique", texto), ("edicao", texto, teclado) e
+    ("botao_removido", message_id, teclado). As falhas (erro 400, depois de registrar) são ligadas por
+    `falhar_respostas_clique`, `falhar_remover_botao` e `falhar_edicoes`, este um conjunto
+    com os textos cuja edição falha.
     """
 
     def __init__(self) -> None:
@@ -99,6 +144,12 @@ class RequisicaoFalsa(BaseRequest):
         self.eventos: list[tuple] = []
         self.falhar_acoes = False
         self.falhar_mensagens = False
+        self.respostas_clique: list[str | None] = []
+        self.edicoes: list[dict] = []
+        self.botoes_removidos: list[tuple[int, int]] = []
+        self.falhar_respostas_clique = False
+        self.falhar_remover_botao = False
+        self.falhar_edicoes: set[str] = set()
 
     @property
     def read_timeout(self) -> None:
@@ -135,9 +186,49 @@ class RequisicaoFalsa(BaseRequest):
                 corpo = {"ok": False, "error_code": 400, "description": "Bad Request: ação recusada"}
                 return 400, json.dumps(corpo).encode()
             resultado = True
+        elif metodo == "answerCallbackQuery":
+            texto = request_data.parameters.get("text")
+            self.respostas_clique.append(texto)
+            self.eventos.append(("resposta_clique", texto))
+            if self.falhar_respostas_clique:
+                return _erro_400("Bad Request: query is too old")
+            resultado = True
+        elif metodo == "editMessageText":
+            parametros = request_data.parameters
+            teclado = parametros.get("reply_markup")
+            self.edicoes.append(
+                {
+                    "chat_id": parametros["chat_id"],
+                    "message_id": parametros["message_id"],
+                    "texto": parametros["text"],
+                    "teclado": teclado,
+                }
+            )
+            self.eventos.append(("edicao", parametros["text"], teclado))
+            if parametros["text"] in self.falhar_edicoes:
+                return _erro_400("Bad Request: message can't be edited")
+            resultado = {
+                "message_id": parametros["message_id"],
+                "date": 1,
+                "chat": {"id": parametros["chat_id"], "type": "group"},
+                "text": parametros["text"],
+            }
+        elif metodo == "editMessageReplyMarkup":
+            parametros = request_data.parameters
+            self.botoes_removidos.append((parametros["chat_id"], parametros["message_id"]))
+            self.eventos.append(
+                ("botao_removido", parametros["message_id"], parametros.get("reply_markup"))
+            )
+            if self.falhar_remover_botao:
+                return _erro_400("Bad Request: message can't be edited")
+            resultado = True
         else:
             resultado = True
         return 200, json.dumps({"ok": True, "result": resultado}).encode()
+
+
+def _erro_400(descricao: str) -> tuple[int, bytes]:
+    return 400, json.dumps({"ok": False, "error_code": 400, "description": descricao}).encode()
 
 
 @pytest_asyncio.fixture
@@ -165,7 +256,7 @@ async def bot_teste():
         texto: str,
         chat_id: int = CHAT_AUTORIZADO,
         usuario: tuple[int, str] = (JOAO, "João"),
-        momento: datetime = datetime(2026, 11, 1, 15, 0, tzinfo=timezone.utc),
+        momento: datetime = MOMENTO_PADRAO,
     ) -> list[str]:
         """Processa a mensagem e devolve só o que o bot respondeu a ela."""
         contador["update_id"] += 1
@@ -189,7 +280,44 @@ async def bot_teste():
         await app.process_update(update)
         return requisicao.enviadas[ja_enviadas:]
 
-    yield SimpleNamespace(app=app, enviar=enviar, requisicao=requisicao)
+    async def clicar(
+        dados: str,
+        mensagem_id: int = MENSAGEM_DO_BOT,
+        chat_id: int = CHAT_AUTORIZADO,
+        usuario: tuple[int, str] = (JOAO, "João"),
+        acessivel: bool = True,
+    ) -> None:
+        """Entrega o clique num botão da mensagem `mensagem_id` do bot.
+
+        Com `acessivel=False`, a mensagem chega como InaccessibleMessage (date 0), como o
+        Telegram manda para mensagens antigas.
+        """
+        contador["update_id"] += 1
+        mensagem = {"message_id": mensagem_id, "chat": {"id": chat_id, "type": "group"}}
+        if acessivel:
+            mensagem |= {
+                "date": int(MOMENTO_PADRAO.timestamp()),
+                "from": {"id": 1, "is_bot": True, "first_name": "KALLY"},
+                "text": handlers.TEXTO_FALHA_GEMINI,
+            }
+        else:
+            mensagem["date"] = 0
+        update = Update.de_json(
+            {
+                "update_id": contador["update_id"],
+                "callback_query": {
+                    "id": str(contador["update_id"]),
+                    "from": {"id": usuario[0], "is_bot": False, "first_name": usuario[1]},
+                    "chat_instance": "1",
+                    "data": dados,
+                    "message": mensagem,
+                },
+            },
+            app.bot,
+        )
+        await app.process_update(update)
+
+    yield SimpleNamespace(app=app, enviar=enviar, clicar=clicar, requisicao=requisicao)
     await app.shutdown()
 
 
@@ -211,3 +339,46 @@ def gemini_falso(monkeypatch, bot_teste):
 
     monkeypatch.setattr(handlers.gemini, "estimar", estimar)
     return falso
+
+
+@pytest.fixture
+def relogio(monkeypatch):
+    """Troca o relógio do handlers: `datetime.now(tz)` devolve `relogio.agora` no fuso pedido.
+
+    Só o `now` muda; o resto do datetime continua o de verdade. Comece em AGORA e mude
+    `relogio.agora` no teste quando precisar.
+    """
+    relogio = SimpleNamespace(agora=AGORA)
+
+    class DatetimeFalso(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return relogio.agora.astimezone(tz)
+
+    monkeypatch.setattr(handlers, "datetime", DatetimeFalso)
+    return relogio
+
+
+@pytest.fixture
+def banco_falso_r(monkeypatch):
+    """Troca as funções do db usadas pelo /r por versões em memória e guarda as chamadas.
+
+    O registrar_refeicao devolve sempre 1420 como total do dia.
+    """
+    chamadas = SimpleNamespace(usuarios=[], alimentos=[], refeicoes=[])
+
+    async def salvar_usuario(pool, telegram_id, nome):
+        chamadas.usuarios.append((telegram_id, nome))
+
+    async def salvar_alimentos(pool, alimentos):
+        chamadas.alimentos.append(alimentos)
+        return {a["nome"]: linha_base(id=i, kcal=str(a["kcal_100g"])) for i, a in enumerate(alimentos, 1)}
+
+    async def registrar_refeicao(pool, *argumentos):
+        chamadas.refeicoes.append(argumentos)
+        return 1420
+
+    monkeypatch.setattr(handlers.db, "salvar_usuario", salvar_usuario)
+    monkeypatch.setattr(handlers.db, "salvar_alimentos", salvar_alimentos)
+    monkeypatch.setattr(handlers.db, "registrar_refeicao", registrar_refeicao)
+    return chamadas

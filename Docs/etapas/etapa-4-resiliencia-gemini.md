@@ -10,7 +10,7 @@ Plano de implementação da etapa 4, dividido em **tasks pequenas e sequenciais*
 
 Ao fim da etapa:
 - falhas passageiras do Gemini (5xx, 429, tempo esgotado, conexão) são repetidas sozinhas, até 3 vezes e no máximo 40 s, com "digitando…" visível até a resposta (D-049);
-- se ainda assim falhar, a mensagem de falha traz o botão **🔄 Tentar de novo**, que repete o pedido sem reenviar o texto, só para quem mandou o `/r`, com a data do `/r` original;
+- se ainda assim falhar, a mensagem de falha traz o botão **🔄 Tentar novamente**, que repete o pedido sem reenviar o texto, só para quem mandou o `/r`, com a data do `/r` original;
 - as três pendências herdadas da etapa 2 estão resolvidas.
 
 **Continua igual:** a fila de updates (D-047), o prompt (D-043), o banco (nenhuma migração), o `.env.example`.
@@ -143,8 +143,8 @@ Detalhes e decisões: [etapa-4-t5-implementacao.md](etapa-4-t5-implementacao.md)
    - `TEXTO_FALHA_GEMINI = "Não consegui estimar agora. Nada foi registrado."` (substitui o atual);
    - `TEXTO_TENTANDO_DE_NOVO = "Tentando de novo…"`;
    - `TEXTO_PEDIDO_EXPIRADO = "Esse pedido expirou. Mande o /r de novo."`;
-   - `TEXTO_SO_O_DONO = "Só {nome} pode tentar de novo."`;
-   - rótulo do botão `🔄 Tentar de novo`.
+   - `TEXTO_SO_O_DONO = "Só {nome} pode tentar novamente."`;
+   - rótulo do botão `🔄 Tentar novamente`.
 2. Funções puras para os pendentes, que recebem o dicionário (`bot_data["pendentes"]`, criado com `setdefault`):
    - `guardar_pendente(pendentes, chat_id, message_id, dono_id, nome, descricao, texto_limpo, momento)`: guarda e, antes, remove os vencidos;
    - `retirar_pendente(pendentes, chat_id, message_id, agora) -> dict | None`: faz `pop`; devolve `None` se não existe ou se passou de 7 dias desde `momento` (P7);
@@ -171,6 +171,10 @@ Detalhes e decisões: [etapa-4-t5-implementacao.md](etapa-4-t5-implementacao.md)
 **Objetivo:** o clique repete o pedido, com todas as regras de P8 a P11.
 
 **Ler:** P8 a P11; `filtrar_chats` e `deve_processar`; `tratar_erro`; `registrar_handlers` em `app/main.py`; a documentação do `CallbackQueryHandler` e do `CallbackQuery.answer`/`edit_message_text` na versão instalada do `python-telegram-bot`.
+
+Detalhes e decisões: [etapa-4-t6-implementacao.md](etapa-4-t6-implementacao.md).
+
+> **Ajuste da T6 (02/12/2026):** o `answer()` só sai depois de decidir o caso (aviso ao não dono, expirado ou dono), e todos os `answer()`, a remoção do botão e a edição para `Tentando de novo…` passam por `_sem_falhar` (uma falha vai para o log e o clique segue). O aviso ao não dono usa o `show_alert` padrão. As edições usam `context.bot.edit_message_text`/`edit_message_reply_markup` com `chat_id` e `message_id`, e não `query.edit_*`, por causa da `InaccessibleMessage`. O `tratar_erro` passou a **editar** a mensagem do bot, mas só num clique em `tentar:`; nos outros casos, responde como antes. Ver [etapa-4-t6-implementacao.md](etapa-4-t6-implementacao.md).
 
 **Fazer:**
 1. `botao_tentar(update, context)` em `handlers.py`, nesta ordem:
@@ -232,7 +236,7 @@ Depois da T7: `kally-revisor` revisa a etapa inteira contra o doc de decisões, 
    docker compose exec -u root bot sh -c 'grep -v generativelanguage /etc/hosts > /tmp/hosts && cat /tmp/hosts > /etc/hosts'
    ```
 8. Aperte o botão de novo: a mesma mensagem vira a resposta do registro, com o total certo.
-9. A outra pessoa aperta um botão de falha seu: aparece o aviso "Só <nome> pode tentar de novo." só para ela, sem mensagem nova.
+9. A outra pessoa aperta um botão de falha seu: aparece o aviso "Só <nome> pode tentar novamente." só para ela, sem mensagem nova.
 10. Deixe um botão de falha sem apertar, rode `docker compose restart bot` e aperte: aviso de pedido expirado e o botão some.
 11. No banco, confira que a refeição do passo 8 está com a data e a hora do `/r` original:
     ```bash
