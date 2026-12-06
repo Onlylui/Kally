@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 import asyncpg
 from telegram import Bot, InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.constants import ChatAction
+from telegram.error import BadRequest
 from telegram.ext import ApplicationHandlerStop, ContextTypes
 
 from app import db, gemini
@@ -494,6 +495,11 @@ async def _sem_falhar(acao: Awaitable, descricao: str) -> None:
         logger.warning("%s falhou: %s", descricao, type(erro).__name__)
 
 
+def eh_mensagem_nao_modificada(erro: BaseException) -> bool:
+    """O Telegram recusa a edição que deixaria a mensagem igual ("message is not modified")."""
+    return isinstance(erro, BadRequest) and "message is not modified" in erro.message.lower()
+
+
 async def botao_tentar(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Repete o /r que falhou, editando a mensagem de falha (RN-017, P7 a P11).
 
@@ -558,12 +564,20 @@ async def botao_tentar(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     except gemini.FalhaGemini:
         # P11: o pedido volta antes da edição; se a edição falhar, ele continua guardado.
         guardar_pendente(pendentes, chave, pendente, agora)
-        await context.bot.edit_message_text(
-            TEXTO_FALHA_GEMINI,
-            chat_id=chat_id,
-            message_id=mensagem_id,
-            reply_markup=teclado_tentar(r_id),
-        )
+        try:
+            await context.bot.edit_message_text(
+                TEXTO_FALHA_GEMINI,
+                chat_id=chat_id,
+                message_id=mensagem_id,
+                reply_markup=teclado_tentar(r_id),
+            )
+        except BadRequest as erro:
+            # Q8: se a edição para "Tentando de novo…" falhou, a mensagem já é a falha com
+            # o botão e o Telegram recusa a edição igual. É o resultado esperado (P11).
+            # Qualquer outro erro sobe para o tratar_erro (Q1).
+            if not eh_mensagem_nao_modificada(erro):
+                raise
+            logger.warning("Edição para a falha com botão: a mensagem já estava igual")
         return
     # Erro de banco ou inesperado sobe para o tratar_erro, e o pedido não volta (P11).
 
