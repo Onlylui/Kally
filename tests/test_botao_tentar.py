@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 from telegram import Update
+from telegram.error import BadRequest, TimedOut
 from telegram.ext import CallbackQueryHandler
 
 from app import handlers
@@ -23,6 +24,7 @@ from app.handlers import (
     TEXTO_R_NENHUM_ALIMENTO,
     TEXTO_SO_O_DONO,
     TEXTO_TENTANDO_DE_NOVO,
+    eh_mensagem_nao_modificada,
     ler_callback_tentar,
     teclado_tentar,
 )
@@ -235,7 +237,58 @@ async def test_pedido_volta_antes_da_edicao_que_falha(bot_teste, gemini_falso, b
 
     assert pendentes_de(bot_teste) == {(CHAT_AUTORIZADO, 1): pendente}
     # O erro da edição sobe para o tratar_erro, que tenta avisar na mesma mensagem.
+    # Q8: só o "message is not modified" é absorvido; este outro BadRequest ainda sobe (Q1/Q6).
     assert bot_teste.requisicao.edicoes[-1] == edicao(TEXTO_ERRO_INESPERADO)
+
+
+@pytest.mark.asyncio
+async def test_nova_falha_com_tentando_de_novo_falhando_mantem_o_botao(
+    bot_teste, gemini_falso, banco_falso_r, relogio, caplog
+):
+    # Q8: a edição para "Tentando de novo…" falhou, então a mensagem ainda é a falha com o
+    # botão. A edição igual é recusada com "message is not modified" e conta como sucesso.
+    pendente = await falhar_r(bot_teste, gemini_falso)
+    gemini_falso.erro = FalhaGemini()
+    bot_teste.requisicao.falhar_edicoes = {TEXTO_TENTANDO_DE_NOVO}
+    bot_teste.requisicao.nao_modificadas = {TEXTO_FALHA_GEMINI}
+
+    with caplog.at_level(logging.WARNING, logger="app.handlers"):
+        await bot_teste.clicar("tentar:1")
+
+    req = bot_teste.requisicao
+    assert req.edicoes == [
+        edicao(TEXTO_TENTANDO_DE_NOVO),
+        edicao(TEXTO_FALHA_GEMINI, teclado_esperado(1)),
+    ]
+    assert req.enviadas == [TEXTO_FALHA_GEMINI]  # só a do /r original
+    assert pendentes_de(bot_teste) == {(CHAT_AUTORIZADO, 1): pendente}
+    assert "Erro ao processar um update" not in caplog.text
+    assert "Edição para a falha com botão: a mensagem já estava igual" in caplog.text
+
+    # O botão continua valendo: com o Gemini certo e o Telegram normal, o clique registra.
+    gemini_falso.erro = None
+    req.falhar_edicoes = set()
+    req.nao_modificadas = set()
+    await bot_teste.clicar("tentar:1")
+    assert req.edicoes[-1] == edicao(RESPOSTA_OK)
+    assert len(banco_falso_r.refeicoes) == 1
+    assert pendentes_de(bot_teste) == {}
+
+
+@pytest.mark.parametrize(
+    "erro, esperado",
+    [
+        (BadRequest("Bad Request: message is not modified: specified new message content"), True),
+        (BadRequest("Message is not modified: specified new message content"), True),
+        (BadRequest("message is not modified: specified new message content"), True),
+        (BadRequest("Message can't be edited"), False),
+        (TimedOut(), False),
+        (ValueError("message is not modified"), False),
+    ],
+    ids=["cru-da-api", "sem-prefixo", "minusculas", "outro-bad-request", "timed-out", "outra-classe"],
+)
+def test_eh_mensagem_nao_modificada(erro, esperado):
+    assert eh_mensagem_nao_modificada(erro) is esperado
 
 
 # --- banco fora do ar e erro inesperado (P11, RN-013) ---

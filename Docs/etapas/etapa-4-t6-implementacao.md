@@ -4,7 +4,7 @@ Documento de implementação da **T6** da [etapa 4](etapa-4-resiliencia-gemini.m
 
 **Para quem:** `kally-python` (implementa), `kally-revisor` (revisa o diff contra este documento) e o usuário (testa no Telegram).
 
-**Status:** implementada, aguardando a revisão e o teste do usuário · **Depende de:** T5 (implementada; ainda não testada pelo usuário) · **Linha de base:** 401 testes passando · **Depois da T6:** 453 testes passando.
+**Status:** implementada, com o ajuste da Q8 (06/12/2026), aguardando a revisão e o teste do usuário · **Depende de:** T5 (implementada; ainda não testada pelo usuário) · **Linha de base:** 401 testes passando · **Depois da T6:** 453 testes passando · **Depois do ajuste da Q8:** 460 testes passando.
 
 Em caso de conflito, valem nesta ordem: [etapa-4-decisoes.md](etapa-4-decisoes.md), RN-017, o plano da etapa 4 e este documento. Se o código atual contradisser este documento, **pare e pergunte**.
 
@@ -52,6 +52,7 @@ Respostas do usuário em 02/12/2026, com o parecer do revisor:
 | Q5 | Testes num arquivo novo, `tests/test_botao_tentar.py`. `criar_item`, `linha_base` e o banco falso do `/r` foram para o `conftest.py`; o banco falso virou `banco_falso_r`, para não colidir com o `banco_falso` do `test_peso.py`. Fixture `relogio`: `datetime.now(tz)` do `handlers` devolve `relogio.agora.astimezone(tz)` (começa em `AGORA`). |
 | Q6 | Teste incluído: a edição com falha e botão falhando depois de o pedido voltar → o pedido continua guardado. |
 | Q7 | O `answer()` só sai depois de decidir o caso (aviso ao não dono, expirado ou dono). O aviso ao não dono usa o `show_alert` padrão (aviso rápido no topo). As edições usam `context.bot.edit_message_*` com `chat_id` e `message_id`, e não `query.edit_*`, que não funciona com `InaccessibleMessage`. |
+| Q8 | **06/12/2026**, ressalva da revisão da T6 ([plano do ajuste](etapa-4-t6-ajuste-nao-modificada.md)). Na nova falha, o 'message is not modified' da edição com o botão conta como sucesso, porque a mensagem já é a falha com o botão. Qualquer outro erro sobe para o `tratar_erro`, como na Q1. O caso vai para o log em `warning`. |
 
 ## 4. Código
 
@@ -68,7 +69,8 @@ Respostas do usuário em 02/12/2026, com o parecer do revisor:
   5. `retirar_pendente` (sem `await` desde o passo 4). `None` → `answer(TEXTO_PEDIDO_EXPIRADO)` e `edit_message_reply_markup` sem teclado; encerra.
   6. `answer()`; edição para `TEXTO_TENTANDO_DE_NOVO`, sem teclado.
   7. `processar_refeicao(context, chat_id, telegram_id, nome, descricao, texto_limpo, momento)`, tudo do pedido.
-  8. `FalhaGemini` → `guardar_pendente(pendentes, chave, pendente, agora)` e edição para `TEXTO_FALHA_GEMINI` com `teclado_tentar(message_id do /r)`. Sucesso ou nenhum alimento → edição para o texto devolvido, sem teclado. Banco ou inesperado → sobe.
+  8. `FalhaGemini` → `guardar_pendente(pendentes, chave, pendente, agora)` e edição para `TEXTO_FALHA_GEMINI` com `teclado_tentar(message_id do /r)`. Se essa edição der `BadRequest` "message is not modified", é sucesso: `logger.warning` e encerra (Q8); qualquer outro erro sobe. Sucesso ou nenhum alimento → edição para o texto devolvido, sem teclado. Banco ou inesperado → sobe.
+- `eh_mensagem_nao_modificada(erro) -> bool` (função pura, Q8): `BadRequest` com "message is not modified" na mensagem, sem diferenciar maiúsculas.
 - `tratar_erro`: Q2.
 
 O clique **não** chama `salvar_usuario`: o `/r` já salvou o dono.
@@ -83,12 +85,12 @@ Sem `block=False` (D-047). O `filtrar_chats` (grupo -1) continua rodando antes.
 
 ## 5. Testes
 
-Rodar com `docker compose run --rm bot pytest`. Resultado: **453 passando** (401 + 52 novos).
+Rodar com `docker compose run --rm bot pytest`. Resultado: **453 passando** (401 + 52 novos). Com o ajuste da Q8: **460 passando** (453 + 7 novos).
 
 ### 5.1 `tests/conftest.py`
 
 - `criar_item`, `linha_base` e `banco_falso_r` (vindos do `test_refeicao.py`); constantes `MOMENTO_PADRAO`, `AGORA` e `MENSAGEM_DO_BOT` (50).
-- `RequisicaoFalsa`: `answerCallbackQuery` → `respostas_clique`; `editMessageText` → `edicoes` (chat, mensagem, texto, teclado); `editMessageReplyMarkup` → `botoes_removidos`. Os três também vão para `eventos`. Falhas com erro 400: `falhar_respostas_clique`, `falhar_remover_botao` e `falhar_edicoes` (conjunto de textos).
+- `RequisicaoFalsa`: `answerCallbackQuery` → `respostas_clique`; `editMessageText` → `edicoes` (chat, mensagem, texto, teclado); `editMessageReplyMarkup` → `botoes_removidos`. Os três também vão para `eventos`. Falhas com erro 400: `falhar_respostas_clique`, `falhar_remover_botao` e `falhar_edicoes` (conjunto de textos). `nao_modificadas` (conjunto de textos, Q8): a edição é registrada e recusada com o "message is not modified" do Telegram; se o texto estiver também em `falhar_edicoes`, vale o `falhar_edicoes`.
 - `bot_teste.clicar(dados, mensagem_id=50, chat_id=..., usuario=..., acessivel=True)`: entrega um clique; com `acessivel=False`, a mensagem chega como `InaccessibleMessage`.
 - Fixture `relogio` (Q5).
 
@@ -102,9 +104,9 @@ Rodar com `docker compose run --rm bot pytest`. Resultado: **453 passando** (401
 | Data | Clique no dia seguinte grava em 31/10 23:50 e responde `total de 31/10`; com exatamente 7 dias ainda vale. |
 | Mensagem inacessível | O clique funciona com `InaccessibleMessage`. |
 | Nenhum alimento | Edita para o texto, sem botão, sem gravar, sem pedido. |
-| Nova falha | Edita para a falha com o botão `tentar:1`; o mesmo pedido volta; um novo clique dá certo. Com a edição falhando, o pedido continua guardado (Q6). |
+| Nova falha | Edita para a falha com o botão `tentar:1`; o mesmo pedido volta; um novo clique dá certo. Com a edição falhando, o pedido continua guardado (Q6). Com a edição para `Tentando de novo…` falhando e a edição com o botão recusada por "message is not modified": nada de `Algo deu errado…`, nenhuma mensagem nova, pedido guardado, warning no log, e um novo clique registra (Q8). |
 | Banco fora / inesperado | Edita para o texto do erro, sem botão; o pedido não volta. Edição final falhando depois de gravar → `Algo deu errado…` (Q3). |
-| `_sem_falhar` | `answer` do dono e edição para `Tentando de novo…` falhando não impedem o registro (log). |
+| `_sem_falhar` | `answer` do dono e edição para `Tentando de novo…` falhando não impedem o registro (log). `eh_mensagem_nao_modificada` (Q8): `True` para o `BadRequest` cru da API, sem o prefixo e em minúsculas; `False` para outro `BadRequest`, `TimedOut` e `ValueError` com o mesmo texto. |
 | Outra pessoa (P9) | `Só João pode tentar novamente.`, nada editado, Gemini não chamado, pedido intacto; o dono ainda consegue depois. Com o `answer` falhando, nada é editado e o pedido fica (Q1). |
 | Expirado (P7) | Sem pedido: aviso e botão removido, nessa ordem. Vencido (dono ou outra pessoa): aviso, botão removido, pedido sai da memória. Com o Telegram falhando nos dois, o botão é tirado mesmo assim e nada sobe ao `tratar_erro`. |
 | Duplo clique (P10) | Em fila: registra uma vez e o segundo recebe o expirado. Sem contar com a fila: um segundo clique enquanto o primeiro espera o Gemini já não encontra o pedido. |
@@ -139,10 +141,11 @@ O `filtrar_chats` lê o `effective_message` de todo update. Num clique em mensag
 
 - [x] `botao_tentar`, `ler_callback_tentar`, `_sem_falhar` e o ajuste do `tratar_erro` como na seção 4.
 - [x] `CallbackQueryHandler` no `main.py`, sem `block=False`.
-- [x] `docker compose run --rm bot pytest` passa, resultado real informado (453).
+- [x] `docker compose run --rm bot pytest` passa, resultado real informado (453; 460 com o ajuste da Q8).
+- [x] Ajuste da Q8 ("message is not modified" na nova falha) implementado, conforme o [plano do ajuste](etapa-4-t6-ajuste-nao-modificada.md).
 - [x] Nenhuma mudança em `app/gemini.py`, `app/db.py`, banco ou migrações.
 - [x] Docs da seção 7 atualizados.
-- [ ] Revisão do `kally-revisor`.
+- [x] Revisão do `kally-revisor` (06/12/2026: T6 aprovada com ressalva; a ressalva foi tratada no ajuste da Q8, aprovado sem achados).
 - [ ] Teste do usuário no Telegram (também cobre a T5, ainda não testada).
 - [ ] Nenhum commit (o usuário faz).
 

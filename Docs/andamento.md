@@ -3,7 +3,9 @@
 Onde o projeto está no [roteiro](bot-dieta-planejamento.md#9-roteiro-de-desenvolvimento). **Leia este arquivo antes de começar qualquer etapa** e atualize-o quando uma etapa for aprovada pelo usuário.
 
 **Etapa atual:** 4 — Resiliência do Gemini (em andamento, T6)
-**Última atualização:** 02/12/2026
+**Última atualização:** 06/12/2026
+
+Ressalva da revisão da T6 tratada em 06/12/2026: na nova falha do Gemini, o "message is not modified" da edição com o botão conta como sucesso e o botão não some (Q8, [plano do ajuste](etapas/etapa-4-t6-ajuste-nao-modificada.md)). Aprovado pelo `kally-revisor` em 06/12/2026. Falta o teste do usuário no Telegram (T5 e T6).
 
 ---
 

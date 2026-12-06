@@ -136,6 +136,9 @@ class RequisicaoFalsa(BaseRequest):
     ("botao_removido", message_id, teclado). As falhas (erro 400, depois de registrar) são ligadas por
     `falhar_respostas_clique`, `falhar_remover_botao` e `falhar_edicoes`, este um conjunto
     com os textos cuja edição falha.
+    `nao_modificadas` é um conjunto de textos cuja edição é registrada e depois recusada com o
+    "message is not modified" do Telegram (Q8). Se o mesmo texto estiver também em
+    `falhar_edicoes`, vale o `falhar_edicoes`.
     """
 
     def __init__(self) -> None:
@@ -150,6 +153,7 @@ class RequisicaoFalsa(BaseRequest):
         self.falhar_respostas_clique = False
         self.falhar_remover_botao = False
         self.falhar_edicoes: set[str] = set()
+        self.nao_modificadas: set[str] = set()
 
     @property
     def read_timeout(self) -> None:
@@ -207,6 +211,12 @@ class RequisicaoFalsa(BaseRequest):
             self.eventos.append(("edicao", parametros["text"], teclado))
             if parametros["text"] in self.falhar_edicoes:
                 return _erro_400("Bad Request: message can't be edited")
+            if parametros["text"] in self.nao_modificadas:
+                return _erro_400(
+                    "Bad Request: message is not modified: specified new message content and "
+                    "reply markup are exactly the same as a current content and reply markup "
+                    "of the message"
+                )
             resultado = {
                 "message_id": parametros["message_id"],
                 "date": 1,
