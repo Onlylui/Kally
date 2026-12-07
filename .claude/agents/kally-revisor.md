@@ -46,8 +46,9 @@ Para julgar, leia:
 - Horário da refeição vem de `message.date`? (RN-007)
 - Filtro de `ALLOWED_CHAT_IDS` acontece antes de qualquer processamento, com exceção só do `/id`? (RN-002)
 - Botões: confere se quem clicou é o dono do registro e se o registro tem até 7 dias? Apagar pede confirmação? (RN-015)
-- Gemini: timeout de 15 s, sem nova tentativa, resposta validada (kcal por 100 g entre 0 e 900, macros coerentes) antes de entrar na base? (RN-016, RN-017)
-- Nome do alimento vem do texto da pessoa, não do Gemini? (D-034)
+- Gemini: novas tentativas só nas falhas passageiras (5xx, 429, tempo esgotado, conexão), até 3, com 15 s por tentativa e 40 s no total? Resposta fora do schema, item inválido e outros 4xx não são repetidos? Resposta validada (kcal por 100 g entre 0 e 900, macros coerentes) antes de entrar na base? (RN-016, RN-017, D-045)
+- Botão "🔄 Tentar novamente": só em falha do Gemini, só o dono usa, pedido com até 7 dias, registra com a data do `/r` original? (RN-017)
+- Nome do alimento é o que o Gemini devolve, só normalizado para a base (minúsculo, sem acento, sem espaços nas pontas), sem mudar o prompt? (D-043)
 
 **Banco**
 - SQL sempre parametrizado (`$1`)? Alguma f-string ou concatenação montando SQL?

@@ -236,7 +236,7 @@ Ambos com `restart: unless-stopped`, para voltar sozinhos depois de queda de luz
 - **Fuso:** calcular o dia com `ZoneInfo("America/Sao_Paulo")` no código, sem depender da variável `TZ` do container (RN-001).
 - **Horário da mensagem:** usar `message.date` do Telegram, não a hora do processamento (RN-007).
 - **Grupos autorizados:** filtrar por `ALLOWED_CHAT_IDS` antes de qualquer outra coisa (RN-002).
-- **Gemini:** saída estruturada, resposta validada, novas tentativas só nas falhas passageiras e dentro de um tempo máximo (RN-017; tempos definidos na etapa 4). No plano gratuito, o Google pode usar os dados enviados.
+- **Gemini:** saída estruturada, resposta validada, novas tentativas só nas falhas passageiras (5xx, 429, tempo esgotado e falha de conexão): até 3 tentativas, esperas de 2 s e 5 s, 15 s por tentativa e 40 s no total; com 5 s ou menos sobrando, não começa outra. Esgotadas as tentativas, a falha traz o botão "🔄 Tentar novamente" (RN-017, D-045). No plano gratuito, o Google pode usar os dados enviados.
 - **Botões:** conferir no clique se quem apertou é o dono do registro e se o registro tem até 7 dias (RN-015).
 - **Backup:** `pg_dump` agendado no cron, principalmente em servidor caseiro.
 - **Segredos:** token e chaves nunca no repositório.

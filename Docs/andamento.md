@@ -2,10 +2,10 @@
 
 Onde o projeto está no [roteiro](bot-dieta-planejamento.md#9-roteiro-de-desenvolvimento). **Leia este arquivo antes de começar qualquer etapa** e atualize-o quando uma etapa for aprovada pelo usuário.
 
-**Etapa atual:** 4 — Resiliência do Gemini (em andamento, T6)
-**Última atualização:** 06/12/2026
+**Etapa atual:** 4 — Resiliência do Gemini (em andamento, T7 feita)
+**Última atualização:** 07/12/2026
 
-Ressalva da revisão da T6 tratada em 06/12/2026: na nova falha do Gemini, o "message is not modified" da edição com o botão conta como sucesso e o botão não some (Q8, [plano do ajuste](etapas/etapa-4-t6-ajuste-nao-modificada.md)). Aprovado pelo `kally-revisor` em 06/12/2026. Falta o teste do usuário no Telegram (T5 e T6).
+T7 (docs, comentários e fechamento) feita em 07/12/2026. Faltam a revisão da etapa inteira pelo `kally-revisor` e o teste do usuário no Telegram ([seção 3 do plano](etapas/etapa-4-resiliencia-gemini.md#3-como-o-usuário-testa-no-telegram)). Na aprovação: ✅, "O que funciona hoje" e o roadmap do `README.md`.
 
 ---
 
@@ -47,11 +47,7 @@ Status: ✅ concluída (usuário testou e aprovou) · 🔧 em andamento · ⏳ p
 
 ## Pendências herdadas
 
-Ressalvas da revisão da etapa 2, ainda não resolvidas. Não bloqueiam a etapa 4; a proposta é resolvê-las nela (P13 de [etapa-4-decisoes.md](etapas/etapa-4-decisoes.md)):
-
-- [ ] Healthcheck do `db` sem `-h 127.0.0.1`: na primeira subida o bot pode tentar conectar cedo e reiniciar uma vez.
-- [ ] RN-012 mostra "82,4 kg em 01/11"; o código e o `exemplos.md` usam "dom 01/11". Alinhar a RN.
-- [ ] Comando do `psql` nas seções 6 e 7 do plano da etapa 2 não funciona no host; o do README (`sh -c '...'`) é o correto.
+Nenhuma. As três ressalvas da etapa 2 (healthcheck do `db`, formato da RN-012 e comando do `psql`) foram resolvidas na T1 da etapa 4 (P13 de [etapa-4-decisoes.md](etapas/etapa-4-decisoes.md)).
 
 ## Como atualizar este arquivo
 

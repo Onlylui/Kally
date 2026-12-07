@@ -465,15 +465,8 @@ KALLY: Maria: +820 kcal · total hoje: 1.540 kcal
        [✏️ Corrigir] [❌ Apagar]
 ```
 
-### O Gemini falha · RN-017
-Nada é registrado. Este é o texto atual (etapa 3); a etapa 4 o substitui pelos exemplos abaixo.
-```
-João: /r yakisoba de frango
-
-KALLY: Não consegui estimar agora. Nada foi registrado, tente de novo em instantes.
-```
-
-> **Etapa 4 (D-045, D-048):** os exemplos a seguir substituem o texto acima quando a etapa 4 for entregue.
+### O Gemini falha · RN-017, D-045
+Nada é registrado. Nas falhas passageiras, o KALLY tenta de novo sozinho antes de responder; se mesmo assim não der, a mensagem de falha traz o botão 🔄 Tentar novamente. Os exemplos abaixo mostram cada caso.
 
 ### Falha passageira resolvida sozinha · RN-017, D-045
 O Gemini dá erro na primeira tentativa e responde na segunda. Para quem usa, só demora um pouco mais, com o "digitando…" aparecendo.

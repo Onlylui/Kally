@@ -214,7 +214,7 @@ def para_decimal(valor: float) -> Decimal:
 
 
 def alimentos_para_salvar(itens: list[gemini.ItemEstimado]) -> list[dict]:
-    """Monta as linhas de `alimentos` com o nome normalizado (D-034)."""
+    """Monta as linhas de `alimentos` com o nome do Gemini normalizado (D-043)."""
     return [
         {
             "nome": gemini.normalizar_nome(item.nome),
