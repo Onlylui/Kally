@@ -234,9 +234,9 @@ def _proporcional(valor_100g: Decimal, gramas: Decimal, casas: str) -> Decimal:
 
 
 def calcular_itens(itens: list[gemini.ItemEstimado], base: dict) -> list[dict]:
-    """Calcula cada item com os valores da base e os gramas do Gemini (P2).
+    """Calcula cada item com os valores da base e os gramas do Gemini (etapa 3, P2).
 
-    Kcal inteira e macros com 1 casa (P4).
+    Kcal inteira e macros com 1 casa (etapa 3, P4).
     """
     calculados = []
     for item in itens:
@@ -245,7 +245,7 @@ def calcular_itens(itens: list[gemini.ItemEstimado], base: dict) -> list[dict]:
         calculados.append(
             {
                 "alimento_id": alimento["id"],
-                "nome": item.nome.strip(),  # a resposta usa o nome como veio do Gemini (P10)
+                "nome": item.nome.strip(),  # a resposta usa o nome como veio do Gemini (etapa 3, P10)
                 "texto": item.texto.strip(),
                 "gramas": gramas,
                 "kcal": _proporcional(alimento["kcal_100g"], gramas, "1"),
@@ -382,7 +382,7 @@ async def processar_refeicao(
             itens,
         )
 
-        # O relógio só decide o texto ("hoje" ou a data), nunca o dia da refeição (P5).
+        # O relógio só decide o texto ("hoje" ou a data), nunca o dia da refeição (etapa 3, P5).
         hoje = datetime.now(FUSO).date()
         return resposta_refeicao(nome, itens, total_dia, data, hoje, estimativa.ignorados)
 

@@ -87,7 +87,7 @@ def eh_falha_passageira(erro: BaseException) -> bool:
 def normalizar_nome(nome: str) -> str:
     """Nome usado na base: sem maiúsculas, sem acentos e sem espaços nas pontas.
 
-    O singular vem do Gemini (P7). Aqui não há regra por alimento (D11).
+    O singular vem do Gemini (etapa 3, P7). Aqui não há regra por alimento (D11).
     """
     decomposto = unicodedata.normalize("NFD", nome)
     sem_acento = "".join(letra for letra in decomposto if not unicodedata.combining(letra))
@@ -124,7 +124,7 @@ def validar_item(item: ItemEstimado) -> bool:
     # O Postgres recusa NUL em text.
     if any("\x00" in campo for campo in (item.nome, item.texto, item.porcao_nome)):
         return False
-    # O álcool tem calorias fora dos macros, então essa conta não vale para ele (P3).
+    # O álcool tem calorias fora dos macros, então essa conta não vale para ele (etapa 3, P3).
     return item.alcoolico or macros_coerentes(item)
 
 

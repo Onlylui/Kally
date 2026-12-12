@@ -271,9 +271,10 @@ Se um item não passar, a resposta inteira conta como inválida (RN-017). Isso v
 
 ## Em aberto
 
-- **Detalhes da RN-017** (novas tentativas e botão "Tentar novamente"): premissas P1 a P13 da [etapa 4](etapas/etapa-4-decisoes.md#2-premissas-a-confirmar), com a recomendação em cada uma.
+Nada em aberto no momento.
 
 ### Resolvidas ou descartadas
+- **Detalhes da RN-017** (novas tentativas e botão "Tentar novamente"): confirmados em 10/11/2026 por D-048, nas premissas P1 a P13 da [etapa 4](etapas/etapa-4-decisoes.md#2-premissas-confirmadas-10112026).
 - **Q-001** (como saber se a mensagem é refeição): resolvida por D-017 (registro por comando).
 - **Q-002** (refeição registrada depois do horário): resolvida por RN-007 e RN-014.
 - **Q-003** (como corrigir ou desfazer): resolvida por D-019 e RN-015.

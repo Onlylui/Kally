@@ -350,7 +350,7 @@ Diário de bordo do projeto: cada decisão importante, quando foi tomada, por qu
 - **Decisão:** substitui D-023.
   - Nas falhas passageiras do Gemini, o bot tenta de novo sozinho, algumas vezes, dentro de um tempo máximo, antes de responder.
   - Se ainda assim falhar, nada é registrado, e a mensagem de falha traz o botão **🔄 Tentar novamente**, que repete o pedido sem a pessoa reenviar o texto.
-  - Os detalhes (quais erros, quantas tentativas, esperas, tempo máximo, comportamento do botão) são as premissas da etapa 4, em [`etapas/etapa-4-decisoes.md`](etapas/etapa-4-decisoes.md), e entram na RN-017 como proposta até serem confirmados.
+  - Os detalhes (quais erros, quantas tentativas, esperas, tempo máximo, comportamento do botão) são as premissas da etapa 4, em [`etapas/etapa-4-decisoes.md`](etapas/etapa-4-decisoes.md), e foram confirmados em 10/11/2026 (D-048), já refletidos na RN-017.
 - **Alternativas descartadas:**
   - Manter D-023 (só mensagem de erro): metade dos `/r` exigiria reenvio manual.
   - Só o botão, sem nova tentativa automática: a maioria das falhas some em segundos, então a pessoa apertaria o botão quase sempre.

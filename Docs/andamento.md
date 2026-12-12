@@ -2,10 +2,10 @@
 
 Onde o projeto está no [roteiro](bot-dieta-planejamento.md#9-roteiro-de-desenvolvimento). **Leia este arquivo antes de começar qualquer etapa** e atualize-o quando uma etapa for aprovada pelo usuário.
 
-**Etapa atual:** 4 — Resiliência do Gemini (em andamento, T7 feita)
-**Última atualização:** 07/12/2026
+**Etapa atual:** 4 — Resiliência do Gemini (em andamento, revisada em 12/12/2026)
+**Última atualização:** 12/12/2026
 
-T7 (docs, comentários e fechamento) feita em 07/12/2026. Faltam a revisão da etapa inteira pelo `kally-revisor` e o teste do usuário no Telegram ([seção 3 do plano](etapas/etapa-4-resiliencia-gemini.md#3-como-o-usuário-testa-no-telegram)). Na aprovação: ✅, "O que funciona hoje" e o roadmap do `README.md`.
+T7 (docs, comentários e fechamento) feita em 07/12/2026. Revisão da etapa inteira pelo `kally-revisor` em 12/12/2026: aprovada com ressalvas, só de docs e comentários, já corrigidas. Faltam rodar os testes no container (`docker compose run --rm bot pytest`; não rodaram na revisão porque o Docker estava desligado) e o teste do usuário no Telegram ([seção 3 do plano](etapas/etapa-4-resiliencia-gemini.md#3-como-o-usuário-testa-no-telegram)). Na aprovação: ✅, "O que funciona hoje" e o roadmap do `README.md`.
 
 ---
 
