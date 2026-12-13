@@ -1,0 +1,103 @@
+# CI/CD do KALLY.
+# - Pull request e push: roda os testes com um Postgres temporário.
+# - Push na main: se os testes passarem, publica na VM kally-vm (Google Cloud).
+#
+# O acesso ao Google Cloud é sem chave (Workload Identity Federation): o GitHub entrega
+# um token assinado e o Google só aceita o repositório Onlylui/Kally na branch main.
+# A conta github-deploy só consegue entrar por SSH na kally-vm.
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Os testes criam e apagam o banco kally_teste por conta própria.
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: kally
+      TZ: America/Sao_Paulo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+
+  deploy:
+    needs: testes
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Um deploy por vez; um novo push espera o anterior terminar.
+    concurrency:
+      group: deploy-producao
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # necessário para o token do Workload Identity Federation
+    env:
+      PROJETO: gen-lang-client-0108280405
+      ZONA: us-central1-a
+      VM: kally-vm
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/1037321963920/locations/global/workloadIdentityPools/github/providers/kally-repo
+          service_account: github-deploy@gen-lang-client-0108280405.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Empacotar o código
+        # O .env não está no repositório: o da VM (/opt/kally/.env) é mantido.
+        run: tar czf kally.tgz Dockerfile docker-compose.yml docker-compose.prod.yml requirements.txt pytest.ini app migrations tests
+
+      - name: Enviar para a VM
+        run: >-
+          gcloud compute scp kally.tgz "$VM":kally.tgz
+          --zone "$ZONA" --project "$PROJETO" --quiet
+          --strict-host-key-checking=no --ssh-key-expire-after=1h
+
+      - name: Atualizar e reiniciar o bot
+        run: |
+          gcloud compute ssh "$VM" --zone "$ZONA" --project "$PROJETO" --quiet \
+            --strict-host-key-checking=no --ssh-key-expire-after=1h --command '
+            set -e
+            cd /opt/kally
+            # Apaga as pastas de código antes de extrair, para não sobrar arquivo removido.
+            sudo rm -rf app migrations tests
+            sudo tar xzf ~/kally.tgz -C /opt/kally
+            rm ~/kally.tgz
+            sudo docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+            sudo docker image prune -f
+            # Confere se o bot continua de pé depois de subir.
+            sleep 20
+            sudo docker compose ps bot --status running --quiet | grep -q . || {
+              echo "O bot não está rodando:"; sudo docker compose logs --tail 40 bot; exit 1; }
+            sudo docker compose logs --tail 10 bot
+          '
