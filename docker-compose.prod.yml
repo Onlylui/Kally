@@ -1,0 +1,22 @@
+# Ajustes para a VM e2-micro (1 GB de RAM), somados ao docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+services:
+  db:
+    # Postgres enxuto: poucas conexões e cache pequeno cabem na e2-micro.
+    command: >
+      postgres
+      -c shared_buffers=64MB
+      -c effective_cache_size=192MB
+      -c work_mem=2MB
+      -c maintenance_work_mem=32MB
+      -c max_connections=20
+    mem_limit: 384m
+    logging: &logs
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  bot:
+    mem_limit: 256m
+    logging: *logs
