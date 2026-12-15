@@ -2,10 +2,10 @@
 
 Onde o projeto está no [roteiro](bot-dieta-planejamento.md#9-roteiro-de-desenvolvimento). **Leia este arquivo antes de começar qualquer etapa** e atualize-o quando uma etapa for aprovada pelo usuário.
 
-**Etapa atual:** 4 — Resiliência do Gemini (em andamento, revisada em 12/12/2026)
-**Última atualização:** 12/12/2026
+**Etapa atual:** 4 concluída. Próxima: `/meta` (em planejamento; entra no roteiro na T1 da nova etapa)
+**Última atualização:** 14/12/2026
 
-T7 (docs, comentários e fechamento) feita em 07/12/2026. Revisão da etapa inteira pelo `kally-revisor` em 12/12/2026: aprovada com ressalvas, só de docs e comentários, já corrigidas. Faltam rodar os testes no container (`docker compose run --rm bot pytest`; não rodaram na revisão porque o Docker estava desligado) e o teste do usuário no Telegram ([seção 3 do plano](etapas/etapa-4-resiliencia-gemini.md#3-como-o-usuário-testa-no-telegram)). Na aprovação: ✅, "O que funciona hoje" e o roadmap do `README.md`.
+Etapa 4 aprovada em 14/12/2026: revisão do `kally-revisor` em 12/12/2026 (ressalvas só de docs e comentários, já corrigidas), 460 testes passando no Docker local e teste do usuário no Telegram.
 
 ---
 
@@ -18,7 +18,7 @@ Roteiro revisto em 10/11/2026 ([D-046](decisoes.md#d-046--novo-roteiro)).
 | 1 | Bot papagaio, `/id` e filtro de `ALLOWED_CHAT_IDS` | ✅ concluída | — |
 | 2 | Docker, banco, migrações e `/peso` | ✅ concluída (aprovada em 03/11/2026) | [etapa-2-banco-docker-peso.md](etapas/etapa-2-banco-docker-peso.md) |
 | 3 | `/r` com o Gemini | ✅ concluída (aprovada em 08/11/2026) | [etapa-3-r-gemini.md](etapas/etapa-3-r-gemini.md) · [decisões](etapas/etapa-3-decisoes.md) |
-| 4 | Resiliência do Gemini (nova tentativa automática e botão "Tentar novamente") | 🔧 em andamento | [plano](etapas/etapa-4-resiliencia-gemini.md) · [decisões](etapas/etapa-4-decisoes.md) |
+| 4 | Resiliência do Gemini (nova tentativa automática e botão "Tentar novamente") | ✅ concluída (aprovada em 14/12/2026) | [plano](etapas/etapa-4-resiliencia-gemini.md) · [decisões](etapas/etapa-4-decisoes.md) |
 | 5 | `/dia` | ⬜ | — |
 | 6 | Botões de corrigir e apagar | ⬜ | — |
 | 7 | `/retro` | ⬜ | — |
@@ -40,7 +40,8 @@ Status: ✅ concluída (usuário testou e aprovou) · 🔧 em andamento · ⏳ p
 - Migração `001_inicial.sql` aplicada: as 5 tabelas do MVP mais a `schema_versao`.
 - `/id` responde em qualquer chat; os demais comandos só nos chats de `ALLOWED_CHAT_IDS`.
 - `/peso` registra e consulta pesagens (RN-012), sem botões.
-- `/r <descrição>` estima com o Gemini, grava `alimentos`, `refeicoes` e `refeicao_itens` e responde com o total do dia. Todo `/r` chama o Gemini, e alimentos já conhecidos usam os valores por 100 g da base: é o modelo definitivo (D-041). Ainda sem nova tentativa: falha do Gemini exige reenviar o `/r` (resolve na etapa 4).
+- `/r <descrição>` estima com o Gemini, grava `alimentos`, `refeicoes` e `refeicao_itens` e responde com o total do dia. Todo `/r` chama o Gemini, e alimentos já conhecidos usam os valores por 100 g da base: é o modelo definitivo (D-041).
+- Falhas passageiras do Gemini (5xx, 429, tempo esgotado, conexão) ganham novas tentativas automáticas: até 3, com 15 s cada e 40 s no total. Esgotadas, a resposta traz o botão "🔄 Tentar novamente", que só o dono usa, por até 7 dias, e que registra com a data do `/r` original (RN-017, D-045).
 - Mensagem sem comando recebe silêncio; o papagaio saiu. Privacidade do bot no grupo em **Enable** (P9).
 - Banco fora do ar durante `/r` ou `/peso` responde ao usuário (P8); erro inesperado responde o texto de D-040.
 - Testes de banco rodam em Postgres real, no banco separado `kally_teste`.
