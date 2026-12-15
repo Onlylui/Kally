@@ -2,7 +2,7 @@
 
 **KALLY** é um bot de Telegram para contar calorias em grupo. Os participantes registram o que comeram, o Gemini interpreta a descrição e converte as quantidades em gramas, o bot calcula calorias e macros com uma base própria de alimentos (valores por 100 g, sempre os mesmos para o mesmo alimento), guarda tudo num banco PostgreSQL e mostra o total do dia e da semana de cada um. O histórico pode ser exportado em CSV para análise.
 
-> 🚧 **Status:** em desenvolvimento. Funcionam o `/id`, o `/peso` e o `/r`, ainda sem os botões e sem nova tentativa quando o Gemini falha. Mensagens sem comando não recebem resposta.
+> 🚧 **Status:** em desenvolvimento. Funcionam o `/id`, o `/peso` e o `/r`, com novas tentativas quando o Gemini falha, ainda sem os botões de corrigir e apagar. Mensagens sem comando não recebem resposta.
 
 ```
 João: /r arroz, feijão, 1 bife e salada
@@ -31,6 +31,7 @@ KALLY: João: +650 kcal · total hoje: 1.420 kcal
 | `/dia` | Refeições e total de hoje |
 | `/semana` | Total de cada dia da semana (segunda a domingo) e a média |
 | `/peso [kg]` | Registra o peso (`/peso 82,4`) ou mostra o último (`/peso`) |
+| `/meta [kcal]` | Define a meta diária (`/meta 2000`), remove (`/meta off`) ou mostra quanto falta hoje (`/meta`) |
 | `/exportar [dias]` | CSV das refeições e CSV das pesagens. Ex.: `/exportar 30` |
 | `/id` | Mostra o ID do chat (para configurar o bot) |
 
@@ -141,6 +142,7 @@ Recomendado agendar via `cron` no servidor.
 - [x] Docker, banco, migrações e `/peso`
 - [x] `/r` com o Gemini
 - [x] Resiliência do Gemini (nova tentativa automática e botão "Tentar novamente")
+- [ ] `/meta`
 - [ ] `/dia`
 - [ ] Botões de corrigir e apagar
 - [ ] `/retro`

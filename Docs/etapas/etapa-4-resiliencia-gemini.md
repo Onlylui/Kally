@@ -2,7 +2,7 @@
 
 Plano de implementação da etapa 4, dividido em **tasks pequenas e sequenciais**. Escrito para o `kally-python` (implementa uma task por vez), o `kally-revisor` (revisa) e o usuário (acompanha e testa).
 
-**Status:** 🔧 implementada (T1 a T7); revisão da etapa inteira pelo `kally-revisor` em 12/12/2026: aprovada com ressalvas (só docs e comentários, já corrigidas). Faltam rodar os testes no container e o teste do usuário · **Etapa anterior:** 3 (concluída) · **Fonte principal:** [etapa-4-decisoes.md](etapa-4-decisoes.md) (D1 a D7, P1 a P13). Este plano não repete o que está lá; em caso de dúvida, vale o doc de decisões e a RN-017.
+**Status:** ✅ concluída (aprovada em 14/12/2026) · **Etapa anterior:** 3 (concluída) · **Fonte principal:** [etapa-4-decisoes.md](etapa-4-decisoes.md) (D1 a D7, P1 a P13). Este plano não repete o que está lá; em caso de dúvida, vale o doc de decisões e a RN-017.
 
 ---
 

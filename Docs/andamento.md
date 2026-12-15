@@ -2,7 +2,7 @@
 
 Onde o projeto está no [roteiro](bot-dieta-planejamento.md#9-roteiro-de-desenvolvimento). **Leia este arquivo antes de começar qualquer etapa** e atualize-o quando uma etapa for aprovada pelo usuário.
 
-**Etapa atual:** 4 concluída. Próxima: `/meta` (em planejamento; entra no roteiro na T1 da nova etapa)
+**Etapa atual:** 5 — `/meta` (em andamento: T1, docs e decisões, feita em 14/12/2026; próxima: T2)
 **Última atualização:** 14/12/2026
 
 Etapa 4 aprovada em 14/12/2026: revisão do `kally-revisor` em 12/12/2026 (ressalvas só de docs e comentários, já corrigidas), 460 testes passando no Docker local e teste do usuário no Telegram.
@@ -11,7 +11,7 @@ Etapa 4 aprovada em 14/12/2026: revisão do `kally-revisor` em 12/12/2026 (ressa
 
 ## Etapas
 
-Roteiro revisto em 10/11/2026 ([D-046](decisoes.md#d-046--novo-roteiro)).
+Roteiro revisto em 14/12/2026 ([D-052](decisoes.md#d-052--novo-roteiro-com-o-meta)).
 
 | # | Etapa | Status | Plano |
 |---|---|---|---|
@@ -19,12 +19,13 @@ Roteiro revisto em 10/11/2026 ([D-046](decisoes.md#d-046--novo-roteiro)).
 | 2 | Docker, banco, migrações e `/peso` | ✅ concluída (aprovada em 03/11/2026) | [etapa-2-banco-docker-peso.md](etapas/etapa-2-banco-docker-peso.md) |
 | 3 | `/r` com o Gemini | ✅ concluída (aprovada em 08/11/2026) | [etapa-3-r-gemini.md](etapas/etapa-3-r-gemini.md) · [decisões](etapas/etapa-3-decisoes.md) |
 | 4 | Resiliência do Gemini (nova tentativa automática e botão "Tentar novamente") | ✅ concluída (aprovada em 14/12/2026) | [plano](etapas/etapa-4-resiliencia-gemini.md) · [decisões](etapas/etapa-4-decisoes.md) |
-| 5 | `/dia` | ⬜ | — |
-| 6 | Botões de corrigir e apagar | ⬜ | — |
-| 7 | `/retro` | ⬜ | — |
-| 8 | `/semana` | ⬜ | — |
-| 9 | `/exportar` | ⬜ | — |
-| 10 | Deploy no servidor | ⬜ | — |
+| 5 | `/meta` | 🔧 em andamento | [etapa-5-meta.md](etapas/etapa-5-meta.md) |
+| 6 | `/dia` | ⬜ | — |
+| 7 | Botões de corrigir e apagar | ⬜ | — |
+| 8 | `/retro` | ⬜ | — |
+| 9 | `/semana` | ⬜ | — |
+| 10 | `/exportar` | ⬜ | — |
+| 11 | Deploy no servidor | ⬜ | — |
 
 Status: ✅ concluída (usuário testou e aprovou) · 🔧 em andamento · ⏳ próxima · ⬜ não iniciada · ✂️ cortada
 

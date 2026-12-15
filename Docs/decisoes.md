@@ -24,7 +24,7 @@ Diário de bordo do projeto: cada decisão importante, quando foi tomada, por qu
 | D-009 | 2026-11-01 | Bot restrito a grupos autorizados (RN-002) | Negócio | vigente |
 | D-010 | 2026-11-01 | Objetivo: descobrir o gasto calórico real de cada um a partir dos dados | Produto | substituída por D-012 |
 | D-011 | 2026-11-01 | Calorias diárias e semanais são a métrica principal; macros são secundários | Produto | vigente |
-| D-012 | 2026-11-01 | Escopo: o KALLY só conta calorias; o cálculo do gasto fica com os usuários | Produto | vigente (peso: ver D-013) |
+| D-012 | 2026-11-01 | Escopo: o KALLY só conta calorias; o cálculo do gasto fica com os usuários | Produto | vigente (peso: ver D-013; metas: ver D-051) |
 | D-013 | 2026-11-01 | Peso entra como registro simples, sem cruzar com as calorias | Produto | vigente |
 | D-014 | 2026-11-01 | O grupo é exclusivo do bot e funciona como vigilância mútua | Produto | vigente |
 | D-015 | 2026-11-01 | Nada de marcação manual: a refeição vale pelo horário da mensagem | Negócio | vigente |
@@ -58,11 +58,13 @@ Diário de bordo do projeto: cada decisão importante, quando foi tomada, por qu
 | D-043 | 2026-11-10 | O nome do alimento é o que o Gemini devolve com o prompt atual; correções de grafia são aceitas | Técnica | vigente |
 | D-044 | 2026-11-10 | A porção padrão continua sendo pedida, validada e gravada, só como referência | Técnica | vigente |
 | D-045 | 2026-11-10 | Falha passageira do Gemini: nova tentativa automática e botão "Tentar novamente" | Negócio | vigente |
-| D-046 | 2026-11-10 | Novo roteiro: etapa 4 vira resiliência do Gemini; `/dia` e `/semana` se separam | Produto | vigente |
+| D-046 | 2026-11-10 | Novo roteiro: etapa 4 vira resiliência do Gemini; `/dia` e `/semana` se separam | Produto | substituída por D-052 |
 | D-047 | 2026-11-10 | Os updates continuam em fila (um por vez); chamadas paralelas ficam para o futuro | Técnica | vigente |
 | D-048 | 2026-11-10 | Detalhes da resiliência do Gemini: 3 tentativas, 15 s cada, 40 s no total, botão só do dono, 7 dias | Negócio | vigente; o "digitando…" foi substituído por D-049 |
 | D-049 | 2026-11-17 | "digitando…" contínuo: visível durante todo o `/r`, renovado a cada 4 s, fora do orçamento de 40 s | Negócio | vigente |
 | D-050 | 2026-12-02 | Botão "🔄 Tentar novamente" e aviso "Só João pode tentar novamente." | Produto | vigente |
+| D-051 | 2026-12-14 | Meta diária de calorias definida pela pessoa, com saldo do dia; uma coluna em `usuarios`, sem histórico | Produto | vigente |
+| D-052 | 2026-12-14 | Novo roteiro: `/meta` entra como etapa 5, antes do `/dia` | Produto | vigente |
 
 ---
 
@@ -121,6 +123,8 @@ Diário de bordo do projeto: cada decisão importante, quando foi tomada, por qu
 - **Consequência:** consistência no registro das calorias vale mais do que precisão nos macros.
 
 ### D-012 — Escopo: só contagem de calorias
+> **Revista em parte por D-013 (peso) e D-051 (metas).** O gasto calórico continua fora do bot.
+
 - **Contexto:** depois de D-010, o bot foi pensado para registrar peso e calcular o gasto calórico (RN-003, RN-004, RN-006). Os usuários preferem fazer esse cálculo por conta própria.
 - **Decisão:** o KALLY é uma **ferramenta de coleta de dados**: registra refeições, estima calorias (e macros) e mantém o histórico diário e semanal confiável. Peso, gasto calórico e metas ficam fora do bot.
 - **Alternativas descartadas:** registro de peso, peso de tendência e cálculo do gasto dentro do bot.
@@ -363,6 +367,8 @@ Diário de bordo do projeto: cada decisão importante, quando foi tomada, por qu
 - **Revisar se:** as falhas continuarem frequentes mesmo com as novas tentativas (aí entra o modelo reserva), ou se a cota passar a faltar.
 
 ### D-046 — Novo roteiro
+> **Substituída por D-052.** O `/meta` entrou como etapa 5, e as etapas seguintes andaram uma posição.
+
 - **Contexto:** com D-041, a etapa 4 antiga (base de alimentos com parser) saiu. A resiliência do Gemini (D-045) passou a ser a prioridade, porque afeta todo `/r`.
 - **Decisão:** o roteiro passa a ser: 1 a 3 concluídas · **4. Resiliência do Gemini** · **5. `/dia`** · **6. Botões de corrigir e apagar** · **7. `/retro`** · **8. `/semana`** · **9. `/exportar`** · **10. Deploy**.
 - **Motivo:** a ordem foi definida pelo usuário em 10/11/2026. `/dia` e `/semana` deixam de ser uma etapa só, para cada entrega ficar menor e testável no grupo.
@@ -405,3 +411,22 @@ Diário de bordo do projeto: cada decisão importante, quando foi tomada, por qu
 - **Decisão:** em 02/12/2026, o usuário decidiu manter "novamente": o botão é `🔄 Tentar novamente` e o aviso para quem não é o dono é `Só João pode tentar novamente.`. Os docs (RN-017, `exemplos.md`, D-045, D-048, D-049, planos da etapa 4) e os testes foram alinhados ao código.
 - **Não muda:** `Tentando de novo…` (a mensagem durante a nova tentativa) e `Esse pedido expirou. Mande o /r de novo.`.
 - **Motivo:** escolha de texto do usuário; nenhuma regra muda.
+
+### D-051 — Meta diária de calorias
+- **Contexto:** D-012 deixou as metas fora do bot. Em 14/12/2026, o usuário pediu o comando `/meta`, para ver no grupo quantas calorias ainda restam no dia ou quantas passaram.
+- **Decisão:** revê D-012 só na parte das metas.
+  - Cada pessoa define a própria meta com `/meta` (RN-018). O bot guarda o número e mostra o saldo do dia. Ele **não sugere nem calcula** a meta, e ela não tem relação com o peso (D-013).
+  - A meta fica numa coluna `meta_kcal` em `usuarios`, vazia para quem não tem meta. **Não há histórico**: definir uma meta nova substitui a anterior.
+  - Por isso, o saldo só aparece quando o dia mostrado é **hoje**.
+- **Alternativa descartada:** tabela `metas` com a data de início de cada meta. Permitiria o saldo correto em dias passados, mas traz uma tabela, a consulta da meta vigente em cada dia e um registro para "sem meta", sem uso enquanto o saldo for só o de hoje.
+- **Consequências:**
+  - `/semana`, CSV e respostas de dias passados não mostram saldo.
+  - Se a pessoa muda a meta no meio do dia, o saldo do dia inteiro passa a usar a nova.
+  - Metas antigas se perdem. Um histórico criado no futuro só valeria dali para a frente.
+- **Revisar se:** surgir a necessidade de ver o saldo no `/semana`, no CSV ou em dias passados.
+
+### D-052 — Novo roteiro, com o `/meta`
+- **Contexto:** a etapa 4 foi aprovada em 14/12/2026, e o `/meta` (D-051) não estava no roteiro de D-046.
+- **Decisão:** o roteiro passa a ser: 1 a 4 concluídas · **5. `/meta`** · **6. `/dia`** · **7. Botões de corrigir e apagar** · **8. `/retro`** · **9. `/semana`** · **10. `/exportar`** · **11. Deploy**.
+- **Motivo:** o `/dia` mostra o saldo, então já nasce com a meta pronta.
+- **Consequência:** os números de etapa em documentos anteriores (planos das etapas 2 a 4, D-035 e D-046) seguem a numeração da época.

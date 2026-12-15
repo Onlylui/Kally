@@ -15,6 +15,7 @@ Table usuarios {
   telegram_id bigint [pk, note: 'ID do usuário no Telegram']
   nome text [not null, note: 'Atualizado a cada mensagem, porque o nome no Telegram muda']
   criado_em timestamptz [not null, default: `now()`]
+  meta_kcal integer [note: 'Meta diária definida com /meta; vazia = sem meta. Sem histórico (D-051). CHECK entre 500 e 10000 (RN-018)']
 
   Note: 'Participantes do grupo. Criado no primeiro comando de cada pessoa.'
 }

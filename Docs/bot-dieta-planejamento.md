@@ -54,7 +54,7 @@ Fluxo de um `/r` (RN-013, RN-016):
 3. Valida a resposta (kcal por 100 g entre 0 e 900, macros coerentes, tetos de D-040).
 4. Grava os alimentos novos na base; os que já existem não são sobrescritos e usam os valores por 100 g da base.
 5. Calcula as calorias e os macros de cada item (valores da base × gramas do Gemini) e grava, numa transação, a refeição e os seus itens. Depois soma o total do dia.
-6. Responde no grupo com os botões de corrigir e apagar (etapa 6).
+6. Responde no grupo com os botões de corrigir e apagar (etapa 7).
 
 Se o Gemini falhar, nada é registrado. Nas falhas passageiras o bot tenta de novo sozinho, e a mensagem de falha traz o botão "Tentar novamente" (RN-017, D-045).
 
@@ -66,7 +66,7 @@ Se o Gemini falhar, nada é registrado. Nas falhas passageiras o bot tenta de no
 2. `/newbot` → escolher nome e username
 3. Guardar o **token** gerado (vai no `.env`; nunca subir no GitHub)
 4. `/setprivacy` → **Enable**: o bot só precisa receber comandos e fica em silêncio na conversa (D-036). Ao mudar essa opção com o bot já no grupo, remova-o e adicione-o de novo
-5. `/setcommands` → cadastrar `r`, `retro`, `dia`, `semana`, `peso`, `exportar`, para aparecerem no menu do Telegram
+5. `/setcommands` → cadastrar `r`, `retro`, `dia`, `semana`, `peso`, `meta`, `exportar`, para aparecerem no menu do Telegram
 6. Criar o grupo e adicionar o bot
 
 ---
@@ -82,6 +82,7 @@ O diagrama está em [`banco.dbml`](banco.dbml); para visualizar, cole o arquivo 
 | telegram_id | BIGINT (PK) | |
 | nome | TEXT | atualizado a cada mensagem, porque o nome no Telegram muda |
 | criado_em | TIMESTAMPTZ | |
+| meta_kcal | INT (nullable) | meta diária definida com `/meta`, entre 500 e 10.000; vazia = sem meta (RN-018). Sem histórico (D-051) |
 
 ### alimentos (RN-016)
 
@@ -189,11 +190,12 @@ kally/
 ├── requirements.txt
 ├── pytest.ini          # configuração dos testes (rodar com: docker compose run --rm bot pytest)
 ├── migrations/
-│   └── 001_inicial.sql # todas as tabelas do MVP
+│   ├── 001_inicial.sql # todas as tabelas do MVP
+│   └── 002_meta.sql    # coluna meta_kcal em usuarios (etapa 5)
 ├── tests/              # lógica pura, Gemini com servidor falso e Postgres real em kally_teste
 └── app/
     ├── main.py         # inicia o bot e aplica as migrações
-    ├── handlers.py     # comandos: /r, /retro, /dia, /semana, /peso, /exportar, /id
+    ├── handlers.py     # comandos: /r, /retro, /dia, /semana, /peso, /meta, /exportar, /id
     ├── botoes.py       # corrigir e apagar (RN-015)
     ├── parser.py       # só as datas do /retro (D-041)
     ├── gemini.py       # chamada à IA, novas tentativas, schema, prompt, normalização do nome e validação
@@ -251,14 +253,15 @@ Cada etapa termina com algo funcionando no grupo.
 2. **Docker, banco e `/peso`:** bot e Postgres no Docker Compose (D-035), migrações e o comando mais simples, que testa o banco de ponta a ponta sem IA
 3. **`/r` com o Gemini:** registro chamando a IA para a descrição inteira, com o total do dia
 4. **Resiliência do Gemini:** nova tentativa automática nas falhas passageiras e botão "Tentar novamente" (D-045)
-5. **`/dia`**
-6. **Botões:** corrigir e apagar
-7. **`/retro`**
-8. **`/semana`**
-9. **`/exportar`:** os dois CSVs
-10. **Deploy** no servidor (o Docker já vem da etapa 2)
+5. **`/meta`:** meta diária de calorias e saldo do dia (D-051)
+6. **`/dia`**
+7. **Botões:** corrigir e apagar
+8. **`/retro`**
+9. **`/semana`**
+10. **`/exportar`:** os dois CSVs
+11. **Deploy** no servidor (o Docker já vem da etapa 2)
 
-A antiga etapa 4 (base de alimentos com `parser.py` e `alimentos.py`) foi cortada: o modelo da etapa 3 é o definitivo (D-041). O roteiro atual é o de D-046.
+A antiga etapa 4 (base de alimentos com `parser.py` e `alimentos.py`) foi cortada: o modelo da etapa 3 é o definitivo (D-041). O roteiro atual é o de D-052.
 
 ### Fora do MVP
 - Fotos de pratos

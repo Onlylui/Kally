@@ -85,7 +85,7 @@ KALLY: Descrição muito longa. Use até 500 caracteres.
 ```
 
 ### Banco fora do ar · RN-013
-Vale para `/r` e `/peso`. O texto não diz que nada foi registrado, porque a confirmação da gravação pode se perder.
+Vale para `/r`, `/peso` e `/meta`. O texto não diz que nada foi registrado, porque a confirmação da gravação pode se perder.
 ```
 João: /r 1 banana
 
@@ -529,7 +529,7 @@ Depois de o bot reiniciar, ou com mais de 7 dias do `/r`. O aviso aparece só pa
 ```
 
 ### Erro inesperado · RN-013, D-040
-Vale para `/r` e `/peso`, quando a falha não é do Gemini nem do banco. O erro vai para o log.
+Vale para `/r`, `/peso` e `/meta`, quando a falha não é do Gemini nem do banco. O erro vai para o log.
 ```
 João: /r yakisoba de frango
 
@@ -538,4 +538,93 @@ KALLY: Algo deu errado. Tente de novo em instantes.
 
 ### Gemini fora do ar, mesmo com tudo na base · RN-017, D-041
 Todo `/r` precisa do Gemini para separar e converter as quantidades, então não há registro sem ele, mesmo de alimentos já conhecidos. Vale a resposta de falha acima.
+
+---
+
+## 8. Meta diária (`/meta`)
+
+Os exemplos das outras seções são de quem não tem meta. Com meta, as respostas com o total de hoje ganham o saldo.
+
+### Definir · RN-018
+`/meta 2.000`, `/meta 2000 kcal` e `/meta 2000kcal` dão no mesmo.
+```
+João: /meta 2000
+
+KALLY: João: meta de 2.000 kcal/dia · total hoje: 1.420 kcal · faltam 580 kcal
+```
+
+### Consultar · RN-018
+```
+João: /meta
+
+KALLY: João: meta de 2.000 kcal/dia · total hoje: 1.420 kcal · faltam 580 kcal
+```
+
+### Consultar sem meta · RN-018
+```
+Maria: /meta
+
+KALLY: Maria: nenhuma meta definida ainda. Ex.: /meta 2000
+```
+
+### `/r` com meta · RN-013, RN-018
+```
+João: /r 1 banana
+
+KALLY: João: +90 kcal · total hoje: 1.510 kcal · faltam 490 kcal
+       banana 100 g · 90 kcal
+```
+
+### Total igual à meta · RN-018
+```
+KALLY: João: +490 kcal · total hoje: 2.000 kcal · meta atingida
+       yakisoba de frango 377 g · 490 kcal
+```
+
+### Passou da meta · RN-018
+```
+KALLY: João: +230 kcal · total hoje: 2.230 kcal · passou 230 kcal
+       queijo coalho 66 g · 230 kcal
+```
+
+### `/dia` com meta · RN-009, RN-018
+```
+João: /dia
+
+KALLY: João · hoje, dom 01/11
+       08:12  pão com ovo e café com leite         320 kcal
+       12:40  arroz, feijão, 2 bifes e salada      900 kcal
+       16:05  banana, iogurte e castanhas          330 kcal
+       Total: 1.550 kcal · P 98 g · C 162 g · G 52 g · faltam 450 kcal
+```
+
+### Remover · RN-018
+`/meta 0` faz o mesmo. Depois disso, as respostas voltam a sair sem saldo.
+```
+João: /meta off
+
+KALLY: João: meta removida.
+```
+
+### Valor fora da faixa · RN-018
+```
+João: /meta 200
+
+KALLY: Meta fora do esperado (500 a 10.000 kcal). Ex.: /meta 2000
+```
+
+### Valor que não dá para entender · RN-018
+```
+João: /meta 2000,5
+
+KALLY: Não entendi a meta. Ex.: /meta 2000
+```
+
+### Meta enviada antes da meia-noite e processada depois · RN-018, RN-007
+O total é o do dia do envio, e dia passado não tem saldo.
+```
+João (31/10, 23:59): /meta 2000
+
+KALLY (01/11, 00:01): João: meta de 2.000 kcal/dia · total de 31/10: 1.420 kcal
+```
 

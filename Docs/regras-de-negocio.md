@@ -4,7 +4,7 @@ Fonte da verdade para o comportamento do bot. Decisões técnicas e arquitetura 
 
 **Status:** `decidida` (confirmada pelo time) · `proposta` (sugerida, aguardando decisão) · `descartada`
 
-**Escopo (D-012, D-013, D-022):** o KALLY coleta dados. Registra refeições com calorias e macros estimados, registra o peso, e entrega os dados para que os usuários façam suas próprias análises. Ele não calcula gasto calórico, não sugere metas e não distingue tipo de refeição (café, almoço, jantar): só as calorias importam.
+**Escopo (D-012, D-013, D-022, D-051):** o KALLY coleta dados. Registra refeições com calorias e macros estimados, registra o peso, e entrega os dados para que os usuários façam suas próprias análises. Também guarda a meta diária que cada pessoa define e mostra o saldo do dia. Ele não calcula gasto calórico, não sugere metas e não distingue tipo de refeição (café, almoço, jantar): só as calorias importam.
 
 Exemplos de conversa com o bot, cobrindo cada regra: [`exemplos.md`](exemplos.md).
 
@@ -17,6 +17,7 @@ Exemplos de conversa com o bot, cobrindo cada regra: [`exemplos.md`](exemplos.md
 | `/dia` | Refeições e total de hoje | RN-009 |
 | `/semana` | Total de cada dia da semana | RN-010 |
 | `/peso [kg]` | Registra ou consulta o peso | RN-012 |
+| `/meta [kcal]` | Define, remove ou consulta a meta diária de calorias | RN-018 |
 | `/exportar [dias]` | CSV com o histórico (ou os últimos N dias) | RN-011 |
 | `/id` | ID do chat (configuração) | RN-002 |
 
@@ -72,6 +73,8 @@ João · hoje (01/11)
 16:05  banana                       90 kcal
 Total: 1.060 kcal · P 62 g · C 128 g · G 31 g
 ```
+
+- Quem tem meta vê também o saldo, no fim da linha do total: `· faltam 940 kcal` (RN-018).
 
 ### RN-010 — Comando `/semana`
 **Status:** decidida
@@ -157,8 +160,9 @@ KALLY: João: +650 kcal · total hoje: 1.420 kcal
 - Se o Gemini não reconhecer nenhum alimento, o bot não registra e pede para descrever melhor.
 - **Mensagem sem comando** → o bot fica em silêncio, para o grupo poder conversar (D-036).
 - Quando a mensagem é de outro dia (enviada antes da meia-noite e processada depois), a resposta mostra `total de 31/10` no lugar de `total hoje` (RN-007).
-- **Banco fora do ar** durante `/r` ou `/peso` → "Não consegui confirmar o registro agora. Tente de novo em instantes." O texto não afirma que nada foi registrado, porque a confirmação da gravação pode se perder com a refeição já gravada.
-- **Erro inesperado** fora de banco durante `/r` ou `/peso` → "Algo deu errado. Tente de novo em instantes." O erro vai para o log (D-040).
+- Quem tem meta vê também o saldo, no fim da primeira linha, só quando o total é o de hoje: `total hoje: 1.420 kcal · faltam 580 kcal` (RN-018). Sem meta, a resposta não muda.
+- **Banco fora do ar** durante `/r`, `/peso` ou `/meta` → "Não consegui confirmar o registro agora. Tente de novo em instantes." O texto não afirma que nada foi registrado, porque a confirmação da gravação pode se perder com a refeição já gravada.
+- **Erro inesperado** fora de banco durante `/r`, `/peso` ou `/meta` → "Algo deu errado. Tente de novo em instantes." O erro vai para o log (D-040).
 
 ### RN-014 — Registro retroativo
 **Status:** decidida
@@ -247,7 +251,7 @@ Se um item não passar, a resposta inteira conta como inválida (RN-017). Isso v
 - **Falhas passageiras** são: erro do servidor do Gemini (5xx, 503), limite de requisições (429), tempo esgotado e falha de conexão. Resposta fora do schema e item inválido **não** são repetidos automaticamente, porque tendem a dar o mesmo erro (com `temperature=0`); para eles, só o botão.
 - Até **3 tentativas** no total, com esperas de 2 s e 5 s entre elas, cada uma com **15 s** de limite e todas dentro de **40 s** no total. Se sobrarem 5 s ou menos, o bot não começa outra tentativa.
 - Enquanto trabalha no `/r` (tentativas, esperas e gravação), o bot mantém o "digitando…" visível no grupo (D-049).
-- Os outros comandos (`/peso`, o `/r` da outra pessoa) esperam na fila até o `/r` em andamento terminar (D-047).
+- Os outros comandos (`/peso`, `/meta`, o `/r` da outra pessoa) esperam na fila até o `/r` em andamento terminar (D-047).
 - A mensagem de falha:
 
   > Não consegui estimar agora. Nada foi registrado.
@@ -257,7 +261,7 @@ Se um item não passar, a resposta inteira conta como inválida (RN-017). Isso v
 - Ao apertar, a mensagem vira "Tentando de novo…", sem o botão, e o bot faz o mesmo processo do `/r`, inclusive as novas tentativas automáticas.
 - **Deu certo:** a mensagem de falha é editada e vira a resposta normal do registro.
 - **Falhou de novo:** a mensagem volta a ser a de falha, com o botão.
-- **Data da refeição:** vale o horário de envio do `/r` original (RN-007), não o do clique. Se for de outro dia, a resposta mostra `total de 09/11`, como hoje.
+- **Data da refeição:** vale o horário de envio do `/r` original (RN-007), não o do clique. Se for de outro dia, a resposta mostra `total de 09/11`, sem o saldo da meta (RN-018).
 - **Só quem mandou o `/r`** pode apertar. Para outra pessoa, o bot avisa só para ela, sem mensagem nova no grupo: "Só João pode tentar novamente."
 - O pedido pendente fica **em memória**. Se o bot reiniciar, ou se passarem 7 dias do `/r` original, o botão responde "Esse pedido expirou. Mande o /r de novo." e some.
 - Apertar duas vezes seguidas registra uma vez só.
@@ -266,6 +270,39 @@ Se um item não passar, a resposta inteira conta como inválida (RN-017). Isso v
 - O banco cai depois de o Gemini responder, durante um clique no botão: vale a resposta de banco fora do ar (RN-013), e o pedido pendente não volta, para não arriscar registro em dobro.
 - Pelo botão, o Gemini responde que não há alimento: vale a resposta "Não identifiquei nenhum alimento...", sem botão.
 - A pessoa reenvia o `/r` em vez de apertar o botão: são dois pedidos independentes; o botão antigo continua valendo e, se usado, registra de novo. Aceito: a resposta mostra o registro, e a exclusão vem com os botões (RN-015).
+
+### RN-018 — Comando `/meta`
+**Status:** decidida (D-051)
+
+Cada pessoa define a própria meta diária de calorias, e o bot mostra quanto falta ou quanto passou no dia. O bot só guarda o número: não sugere nem calcula a meta.
+
+- `/meta 2000` → define a meta, ou troca a anterior, e responde: "João: meta de 2.000 kcal/dia · total hoje: 1.420 kcal · faltam 580 kcal".
+- `/meta` sem número → responde com a mesma linha, sem mudar nada. Sem meta definida: "João: nenhuma meta definida ainda. Ex.: /meta 2000".
+- `/meta off` (maiúsculas ou minúsculas) ou `/meta 0` → remove a meta: "João: meta removida." As respostas voltam a sair sem saldo. Se não havia meta, vale a resposta de nenhuma meta definida.
+
+**Valores aceitos:**
+- Número inteiro de **500 a 10.000 kcal**, com os dois limites incluídos. Fora disso: "Meta fora do esperado (500 a 10.000 kcal). Ex.: /meta 2000".
+- O ponto é separador de milhar, e "kcal" é opcional, junto ou separado: `2000`, `2.000`, `2000 kcal` e `2000kcal` são iguais.
+- Decimal (`2000,5`, `1500.5`), negativo, texto ou mais de um número: "Não entendi a meta. Ex.: /meta 2000".
+- Um valor recusado não muda a meta que já existe.
+
+**Saldo** = meta − total do dia:
+
+| Situação | Texto |
+|---|---|
+| total abaixo da meta | `faltam 580 kcal` |
+| total igual à meta | `meta atingida` |
+| total acima da meta | `passou 230 kcal` |
+
+- O saldo aparece nas respostas com o total de **hoje** de quem tem meta: `/meta`, `/r`, o botão "🔄 Tentar novamente", `/dia` e, quando existirem, as respostas de corrigir e apagar (RN-015).
+- **Dia passado não tem saldo**, porque o bot não guarda metas antigas (D-051). Vale para `total de 31/10`, `/retro`, `/semana` e CSV.
+
+**Casos de borda:**
+- A meta vale até ser trocada ou removida. Se mudar no meio do dia, o saldo do dia inteiro usa a nova.
+- Sem nenhuma refeição no dia, o total é 0 e falta a meta inteira.
+- `/meta` enviado antes da meia-noite e processado depois: a meta é definida normalmente, e a resposta mostra o total do dia em que a mensagem foi enviada (RN-007), sem saldo: "João: meta de 2.000 kcal/dia · total de 31/10: 1.420 kcal".
+- Cada pessoa só define e consulta a própria meta, mas as respostas ficam visíveis no grupo (D-014).
+- Editar a mensagem do `/meta` não muda nada; é preciso mandar o comando de novo.
 
 ---
 
@@ -278,7 +315,8 @@ Nada em aberto no momento.
 - **Q-001** (como saber se a mensagem é refeição): resolvida por D-017 (registro por comando).
 - **Q-002** (refeição registrada depois do horário): resolvida por RN-007 e RN-014.
 - **Q-003** (como corrigir ou desfazer): resolvida por D-019 e RN-015.
-- **Q-008**, **Q-009**, **Q-010** (peso de tendência, recomposição, metas): fora do escopo por D-012.
+- **Q-008**, **Q-009** (peso de tendência, recomposição): fora do escopo por D-012.
+- **Q-010** (metas): saiu do escopo por D-012 e voltou por D-051, como meta definida pela pessoa (RN-018).
 - **Q-011** (como os dados saem do bot): resolvida por D-016.
 - **Q-012**, **Q-013** (`/dia` e semana): resolvidas por D-020.
 - **Q-005** (várias refeições numa mensagem): resolvida por D-022 (um registro só).
